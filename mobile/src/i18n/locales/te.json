@@ -1,0 +1,64 @@
+{
+  "common": {
+    "appName": "Gomata",
+    "continue": "Continue",
+    "back": "Back",
+    "loading": "Loading…",
+    "retry": "Try again",
+    "error": "Something went wrong. Please try again.",
+    "networkError": "Cannot reach the server. Check your internet and try again.",
+    "comingSoon": "Coming soon"
+  },
+  "onboarding": {
+    "chooseLanguage": "Choose your language",
+    "chooseLanguageHint": "You can change this later in More",
+    "phoneTitle": "Enter your mobile number",
+    "phoneHint": "We will send a 6-digit code by SMS",
+    "phonePlaceholder": "Mobile number",
+    "phoneInvalid": "Please enter a valid 10-digit mobile number",
+    "sendOtp": "Send OTP",
+    "otpTitle": "Enter the OTP",
+    "otpHint": "Sent to {{phone}}",
+    "otpPlaceholder": "6-digit code",
+    "otpInvalid": "Wrong OTP. Please check and try again.",
+    "otpExpired": "OTP expired. Please request a new one.",
+    "verify": "Verify and continue",
+    "changeNumber": "Change number",
+    "devOtpHint": "Development mode: use OTP {{otp}}"
+  },
+  "tabs": {
+    "today": "Today",
+    "animals": "Animals",
+    "khata": "Khata",
+    "mandi": "Mandi"
+  },
+  "today": {
+    "title": "Today",
+    "subtitle": "Milk, feed and reminders for today will appear here."
+  },
+  "animals": {
+    "title": "Animals",
+    "subtitle": "Your cows, buffaloes, goats and sheep will appear here."
+  },
+  "khata": {
+    "title": "Khata",
+    "subtitle": "Milk customers, bills, income, expenses and udhaar."
+  },
+  "mandi": {
+    "title": "Mandi",
+    "subtitle": "Buy and sell animals near you."
+  },
+  "more": {
+    "title": "More",
+    "openMore": "Open more options",
+    "language": "Language",
+    "syncNow": "Sync now",
+    "syncing": "Syncing…",
+    "syncDone": "Synced. Sent {{pushed}}, received {{pulled}}.",
+    "lastSync": "Last sync: {{time}}",
+    "neverSynced": "Not synced yet",
+    "logout": "Log out",
+    "loggedInAs": "Logged in as {{phone}}",
+    "version": "Version {{version}}"
+  }
+}

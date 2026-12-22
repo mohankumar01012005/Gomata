@@ -1,0 +1,332 @@
+/**
+ * Gomata — Phase 1 Postgres schema (Neon).
+ *
+ * Conventions
+ * - `id` is a UUID generated on the client (offline-first), so there is no DB default.
+ *   Server-created rows (users/farms at first login) use crypto.randomUUID().
+ * - Every farm-owned row has `farm_id`, `created_at`, `updated_at`, `deleted_at`.
+ *   Deletes are soft (set `deleted_at`) so they can sync to other devices.
+ * - Property names are snake_case on purpose: the same keys are used in the mobile
+ *   SQLite schema and on the wire, so sync can move rows without any mapping.
+ * - Money / quantities are numeric (returned as strings by the driver).
+ */
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  date,
+  index,
+  numeric,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  type AnyPgColumn,
+} from 'drizzle-orm/pg-core';
+
+// ---------- enums ----------
+export const languageEnum = pgEnum('language', ['en', 'hi', 'te', 'ta', 'kn']);
+export const farmRoleEnum = pgEnum('farm_role', ['owner', 'member', 'staff']);
+export const speciesEnum = pgEnum('species', ['cow', 'buffalo', 'goat', 'sheep']);
+export const animalStatusEnum = pgEnum('animal_status', [
+  'milking',
+  'dry',
+  'pregnant',
+  'calf',
+  'sold',
+  'dead',
+]);
+export const milkSessionEnum = pgEnum('milk_session', ['morning', 'evening']);
+export const milkDestinationEnum = pgEnum('milk_destination', [
+  'dairy',
+  'doodhiya',
+  'household',
+  'home',
+]);
+export const feedTxnTypeEnum = pgEnum('feed_txn_type', ['purchase', 'consume', 'adjust']);
+export const billStatusEnum = pgEnum('bill_status', ['draft', 'sent', 'partial', 'paid']);
+export const txnTypeEnum = pgEnum('txn_type', ['income', 'expense']);
+export const udhaarDirectionEnum = pgEnum('udhaar_direction', ['given', 'taken']);
+export const breedingTypeEnum = pgEnum('breeding_type', ['heat', 'ai', 'pd', 'calving', 'dry_off']);
+export const healthTypeEnum = pgEnum('health_type', ['vaccination', 'deworming', 'treatment']);
+export const listingTypeEnum = pgEnum('listing_type', ['general', 'verified']);
+export const listingStatusEnum = pgEnum('listing_status', ['active', 'sold', 'removed']);
+export const mediaTypeEnum = pgEnum('media_type', ['photo', 'video']);
+
+// ---------- shared columns ----------
+const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
+
+const timestamps = {
+  created_at: ts('created_at').notNull().defaultNow(),
+  updated_at: ts('updated_at').notNull().defaultNow(),
+  deleted_at: ts('deleted_at'),
+};
+
+const money = (name: string) => numeric(name, { precision: 12, scale: 2 });
+const qty = (name: string) => numeric(name, { precision: 10, scale: 2 });
+
+/** id + farm_id (FK) + timestamps, and the standard (farm_id, updated_at) sync index. */
+const farmOwned = () => ({
+  id: uuid('id').primaryKey(),
+  farm_id: uuid('farm_id')
+    .notNull()
+    .references(() => farms.id, { onDelete: 'cascade' }),
+  ...timestamps,
+});
+
+// ---------- identity ----------
+export const farms = pgTable('farms', {
+  id: uuid('id').primaryKey(),
+  // A farm's own id is its farm_id; kept as a column too so every table can be filtered the same way.
+  farm_id: uuid('farm_id').notNull(),
+  name: text('name').notNull(),
+  village: text('village'),
+  district: text('district'),
+  state: text('state'),
+  owner_id: uuid('owner_id').references((): AnyPgColumn => users.id),
+  ...timestamps,
+}, t => [index('farms_farm_updated_idx').on(t.farm_id, t.updated_at)]);
+
+export const users = pgTable('users', {
+  id: uuid('id').primaryKey(),
+  // The user's current/default farm. Membership in many farms lives in farm_members.
+  farm_id: uuid('farm_id').references((): AnyPgColumn => farms.id, { onDelete: 'set null' }),
+  phone: text('phone').notNull(),
+  name: text('name'),
+  language: languageEnum('language').notNull().default('en'),
+  ...timestamps,
+}, t => [
+  uniqueIndex('users_phone_uq').on(t.phone),
+  index('users_farm_updated_idx').on(t.farm_id, t.updated_at),
+]);
+
+export const farmMembers = pgTable('farm_members', {
+  ...farmOwned(),
+  user_id: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  role: farmRoleEnum('role').notNull().default('member'),
+}, t => [
+  index('farm_members_farm_updated_idx').on(t.farm_id, t.updated_at),
+  uniqueIndex('farm_members_farm_user_uq').on(t.farm_id, t.user_id),
+  index('farm_members_user_idx').on(t.user_id),
+]);
+
+// ---------- animals ----------
+export const animals = pgTable('animals', {
+  ...farmOwned(),
+  species: speciesEnum('species').notNull(),
+  name: text('name'),
+  breed: text('breed'),
+  tag_no: text('tag_no'),
+  birth_date: date('birth_date'),
+  photo_url: text('photo_url'),
+  status: animalStatusEnum('status').notNull().default('milking'),
+  mother_id: uuid('mother_id').references((): AnyPgColumn => animals.id, { onDelete: 'set null' }),
+  purchase_price: money('purchase_price'),
+  purchase_date: date('purchase_date'),
+}, t => [
+  index('animals_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('animals_farm_tag_idx').on(t.farm_id, t.tag_no),
+]);
+
+// ---------- milk ----------
+export const milkEntries = pgTable('milk_entries', {
+  ...farmOwned(),
+  // null = whole-can entry for the farm, not a single animal
+  animal_id: uuid('animal_id').references(() => animals.id, { onDelete: 'set null' }),
+  date: date('date').notNull(),
+  session: milkSessionEnum('session').notNull(),
+  litres: qty('litres').notNull(),
+  fat: numeric('fat', { precision: 4, scale: 2 }),
+  snf: numeric('snf', { precision: 4, scale: 2 }),
+  rate: money('rate'),
+  destination: milkDestinationEnum('destination').notNull().default('dairy'),
+}, t => [
+  index('milk_entries_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('milk_entries_farm_date_idx').on(t.farm_id, t.date),
+  index('milk_entries_animal_idx').on(t.animal_id),
+]);
+
+// ---------- feed ----------
+export const feedTypes = pgTable('feed_types', {
+  ...farmOwned(),
+  name: text('name').notNull(),
+  unit: text('unit').notNull().default('kg'),
+  price_per_unit: money('price_per_unit'),
+}, t => [index('feed_types_farm_updated_idx').on(t.farm_id, t.updated_at)]);
+
+export const feedPlans = pgTable('feed_plans', {
+  ...farmOwned(),
+  feed_type_id: uuid('feed_type_id').notNull().references(() => feedTypes.id, { onDelete: 'cascade' }),
+  // Either a single animal, or a group of animals by status (e.g. all 'milking').
+  animal_id: uuid('animal_id').references(() => animals.id, { onDelete: 'cascade' }),
+  group_status: animalStatusEnum('group_status'),
+  qty_per_day: qty('qty_per_day').notNull(),
+}, t => [
+  index('feed_plans_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('feed_plans_feed_type_idx').on(t.feed_type_id),
+]);
+
+export const feedStockTxns = pgTable('feed_stock_txns', {
+  ...farmOwned(),
+  feed_type_id: uuid('feed_type_id').notNull().references(() => feedTypes.id, { onDelete: 'cascade' }),
+  type: feedTxnTypeEnum('type').notNull(),
+  qty: qty('qty').notNull(),
+  amount: money('amount'),
+  date: date('date').notNull(),
+  shop_name: text('shop_name'),
+  paid: boolean('paid').notNull().default(true),
+}, t => [
+  index('feed_stock_txns_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('feed_stock_txns_feed_type_idx').on(t.feed_type_id),
+]);
+
+// ---------- milk customers (doorstep delivery khata) ----------
+export const milkCustomers = pgTable('milk_customers', {
+  ...farmOwned(),
+  name: text('name').notNull(),
+  phone: text('phone'),
+  default_litres: qty('default_litres'),
+  rate: money('rate'),
+  advance_balance: money('advance_balance').notNull().default('0'),
+}, t => [index('milk_customers_farm_updated_idx').on(t.farm_id, t.updated_at)]);
+
+export const milkDeliveries = pgTable('milk_deliveries', {
+  ...farmOwned(),
+  customer_id: uuid('customer_id').notNull().references(() => milkCustomers.id, { onDelete: 'cascade' }),
+  date: date('date').notNull(),
+  session: milkSessionEnum('session').notNull(),
+  litres: qty('litres').notNull(),
+  rate: money('rate'),
+  skipped: boolean('skipped').notNull().default(false),
+}, t => [
+  index('milk_deliveries_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('milk_deliveries_customer_date_idx').on(t.customer_id, t.date),
+]);
+
+export const bills = pgTable('bills', {
+  ...farmOwned(),
+  customer_id: uuid('customer_id').notNull().references(() => milkCustomers.id, { onDelete: 'cascade' }),
+  period_start: date('period_start').notNull(),
+  period_end: date('period_end').notNull(),
+  total: money('total').notNull(),
+  paid: money('paid').notNull().default('0'),
+  status: billStatusEnum('status').notNull().default('draft'),
+}, t => [
+  index('bills_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('bills_customer_idx').on(t.customer_id),
+]);
+
+// ---------- money ----------
+export const transactions = pgTable('transactions', {
+  ...farmOwned(),
+  type: txnTypeEnum('type').notNull(),
+  category: text('category').notNull(),
+  amount: money('amount').notNull(),
+  date: date('date').notNull(),
+  animal_id: uuid('animal_id').references(() => animals.id, { onDelete: 'set null' }),
+  note: text('note'),
+}, t => [
+  index('transactions_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('transactions_farm_date_idx').on(t.farm_id, t.date),
+]);
+
+export const udhaar = pgTable('udhaar', {
+  ...farmOwned(),
+  person_name: text('person_name').notNull(),
+  phone: text('phone'),
+  direction: udhaarDirectionEnum('direction').notNull(),
+  amount: money('amount').notNull(),
+  settled: boolean('settled').notNull().default(false),
+}, t => [index('udhaar_farm_updated_idx').on(t.farm_id, t.updated_at)]);
+
+// ---------- breeding & health ----------
+export const breedingEvents = pgTable('breeding_events', {
+  ...farmOwned(),
+  animal_id: uuid('animal_id').notNull().references(() => animals.id, { onDelete: 'cascade' }),
+  type: breedingTypeEnum('type').notNull(),
+  date: date('date').notNull(),
+  bull_or_semen: text('bull_or_semen'),
+  result: text('result'),
+  expected_date: date('expected_date'),
+}, t => [
+  index('breeding_events_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('breeding_events_animal_idx').on(t.animal_id),
+]);
+
+export const healthEvents = pgTable('health_events', {
+  ...farmOwned(),
+  animal_id: uuid('animal_id').notNull().references(() => animals.id, { onDelete: 'cascade' }),
+  type: healthTypeEnum('type').notNull(),
+  name: text('name').notNull(),
+  date: date('date').notNull(),
+  next_due_date: date('next_due_date'),
+  cost: money('cost'),
+  vet_name: text('vet_name'),
+  // milk from this animal should not be sold until this date (antibiotics etc.)
+  withdrawal_until: date('withdrawal_until'),
+}, t => [
+  index('health_events_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('health_events_animal_idx').on(t.animal_id),
+]);
+
+export const reminders = pgTable('reminders', {
+  ...farmOwned(),
+  type: text('type').notNull(), // e.g. 'vaccination', 'pd_check', 'calving', 'bill'
+  ref_id: uuid('ref_id'), // id of the related row (health_event, breeding_event, bill...)
+  due_date: date('due_date').notNull(),
+  done: boolean('done').notNull().default(false),
+}, t => [
+  index('reminders_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('reminders_farm_due_idx').on(t.farm_id, t.due_date).where(sql`${t.done} = false`),
+]);
+
+// ---------- mandi (marketplace) ----------
+export const listings = pgTable('listings', {
+  ...farmOwned(),
+  animal_id: uuid('animal_id').references(() => animals.id, { onDelete: 'set null' }),
+  species: speciesEnum('species').notNull(),
+  price: money('price').notNull(),
+  location: text('location'),
+  description: text('description'),
+  listing_type: listingTypeEnum('listing_type').notNull().default('general'),
+  verified_at: ts('verified_at'),
+  status: listingStatusEnum('status').notNull().default('active'),
+}, t => [
+  index('listings_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('listings_status_species_idx').on(t.status, t.species),
+]);
+
+export const listingMedia = pgTable('listing_media', {
+  ...farmOwned(),
+  listing_id: uuid('listing_id').notNull().references(() => listings.id, { onDelete: 'cascade' }),
+  url: text('url').notNull(),
+  type: mediaTypeEnum('type').notNull().default('photo'),
+}, t => [
+  index('listing_media_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('listing_media_listing_idx').on(t.listing_id),
+]);
+
+/**
+ * Tables the mobile app syncs (push + pull). Order matters for push:
+ * parents before children so foreign keys resolve.
+ */
+export const syncTables = {
+  animals,
+  feed_types: feedTypes,
+  milk_customers: milkCustomers,
+  milk_entries: milkEntries,
+  feed_plans: feedPlans,
+  feed_stock_txns: feedStockTxns,
+  milk_deliveries: milkDeliveries,
+  bills,
+  transactions,
+  udhaar,
+  breeding_events: breedingEvents,
+  health_events: healthEvents,
+  reminders,
+  listings,
+  listing_media: listingMedia,
+} as const;
+
+export type SyncTableName = keyof typeof syncTables;

@@ -1,0 +1,49 @@
+# ---------- secrets ----------
+.env
+.env.*
+!.env.example
+*.keystore
+!debug.keystore
+*.jks
+google-services.json
+
+# ---------- node ----------
+node_modules/
+npm-debug.log*
+yarn-error.log*
+.npm/
+coverage/
+
+# ---------- server ----------
+server/dist/
+
+# ---------- React Native / Android ----------
+mobile/android/.gradle/
+mobile/android/.kotlin/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/app/.cxx/
+mobile/android/local.properties
+mobile/android/captures/
+*.apk
+*.aab
+*.hprof
+
+# ---------- React Native / iOS ----------
+mobile/ios/Pods/
+mobile/ios/build/
+mobile/vendor/bundle/
+xcuserdata/
+DerivedData/
+
+# ---------- Metro / tooling ----------
+.metro-health-check*
+*.tsbuildinfo
+.eslintcache
+
+# ---------- OS / editors ----------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
