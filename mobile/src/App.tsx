@@ -1,0 +1,114 @@
+import {
+  DefaultTheme,
+  NavigationContainer,
+  type NavigationState,
+  type Theme,
+} from '@react-navigation/native';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, StatusBar, StyleSheet, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { queryClient } from '@/api/queryClient';
+import { AppButton } from '@/components/AppButton';
+import { AppText } from '@/components/AppText';
+import { hideToast, ToastHost } from '@/components/Toast';
+import { initDb } from '@/db';
+import i18n from '@/i18n';
+import { RootNavigator } from '@/navigation/RootNavigator';
+import { useAppStore } from '@/store/appStore';
+import { useConnectionWatcher } from '@/store/connection';
+import { colors, spacing } from '@/theme';
+
+const navTheme: Theme = {
+  ...DefaultTheme,
+  colors: {
+    ...DefaultTheme.colors,
+    primary: colors.primary,
+    background: colors.background,
+    card: colors.surface,
+    text: colors.textPrimary,
+    border: colors.border,
+  },
+};
+
+type BootState = { status: 'loading' } | { status: 'ready' } | { status: 'error'; message: string };
+
+/** Open + migrate the local DB, then restore the persisted session from it. */
+function useBootstrap() {
+  const [state, setState] = useState<BootState>({ status: 'loading' });
+  const boot = useCallback(async () => {
+    setState({ status: 'loading' });
+    try {
+      await initDb();
+      await useAppStore.persist.rehydrate();
+      setState({ status: 'ready' });
+    } catch (err) {
+      console.error('Bootstrap failed', err);
+      setState({ status: 'error', message: err instanceof Error ? err.message : String(err) });
+    }
+  }, []);
+  useEffect(() => {
+    void boot();
+  }, [boot]);
+  return { state, retry: boot };
+}
+
+function Splash({ error, onRetry }: { error?: string; onRetry?: () => void }) {
+  return (
+    <View style={styles.splash}>
+      <AppText variant="title" style={styles.splashTitle}>
+        Gomata
+      </AppText>
+      {error ? (
+        <>
+          <AppText style={styles.splashError}>{error}</AppText>
+          {onRetry ? <AppButton label={i18n.t('common.retry')} onPress={onRetry} /> : null}
+        </>
+      ) : (
+        <ActivityIndicator size="large" color={colors.onDark} />
+      )}
+    </View>
+  );
+}
+
+let depth = 0;
+/** Opening a new screen puts away the old message. Going back keeps it, so Undo can still be used. */
+function onNavigate(state: NavigationState | undefined) {
+  const next = state?.routes.length ?? 0;
+  if (next > depth) hideToast();
+  depth = next;
+}
+
+export default function App() {
+  const { state, retry } = useBootstrap();
+  useConnectionWatcher();
+
+  return (
+    <SafeAreaProvider>
+      <StatusBar barStyle="light-content" />
+      {state.status === 'ready' ? (
+        <QueryClientProvider client={queryClient}>
+          <NavigationContainer theme={navTheme} onStateChange={onNavigate}>
+            <RootNavigator />
+          </NavigationContainer>
+          <ToastHost />
+        </QueryClientProvider>
+      ) : (
+        <Splash error={state.status === 'error' ? state.message : undefined} onRetry={retry} />
+      )}
+    </SafeAreaProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  splash: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.lg,
+    padding: spacing.lg,
+    backgroundColor: colors.dark,
+  },
+  splashTitle: { color: colors.onDark },
+  splashError: { color: colors.onDark, textAlign: 'center' },
+});

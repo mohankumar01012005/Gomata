@@ -1,0 +1,9 @@
+# Normalize line endings: LF in the repo, so shell scripts (gradlew) work on Mac/Linux/CI.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.png binary
+*.jpg binary
+*.jar binary
+*.keystore binary
+*.ttf binary
