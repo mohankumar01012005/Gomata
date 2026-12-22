@@ -13,11 +13,13 @@ gomata/
 │       ├── App.tsx         Providers + bootstrap (open/migrate SQLite, restore session)
 │       ├── config.ts       API base URL (emulator: http://10.0.2.2:4000)
 │       ├── api/            axios client, auth calls, TanStack Query client
-│       ├── components/     BigButton, BigInput, Screen, Icon, LanguageList…
+│       ├── components/     Reusable UI: buttons, number pad, chips, cards, sheets, charts, empty states…
 │       ├── db/             op-sqlite + Drizzle: schema, migrations, kv store
 │       ├── i18n/           i18next setup + locales/{en,hi,te,ta,kn}.json
+│       ├── mocks/          Sample farm + in-memory repository (used until op-sqlite is wired in)
 │       ├── navigation/     Root stack (onboarding / app) + bottom tabs
-│       ├── screens/        onboarding/ (Language, Phone, OTP), tabs/, More
+│       ├── repositories/   FarmRepository interface, hooks (useRows, useCommit). Swap storage here
+│       ├── screens/        onboarding, today, animals, dhaana, khata, mandi, more
 │       ├── store/          Zustand app store (persisted in SQLite)
 │       ├── sync/           Offline sync service (push / pull by updated_at)
 │       ├── theme/          Colors, spacing, font sizes, touch sizes
@@ -29,8 +31,8 @@ gomata/
 │   │   ├── app.ts          buildApp(): plugins, JWT, routes
 │   │   ├── env.ts          Env var validation
 │   │   ├── db/             schema.ts, client.ts (Neon HTTP), migrate.ts
-│   │   └── routes/         health.ts, auth.ts (dev OTP stub), sync.ts
-│   └── test/               Vitest tests (/health, auth stub)
+│   │   └── routes/         health.ts, auth.ts (email + password; dev OTP stub), sync.ts
+│   └── test/               Vitest tests (/health, auth)
 └── README.md
 ```
 
@@ -89,7 +91,7 @@ curl http://localhost:4000/health
 | --- | --- |
 | `npm run dev` | Start the API with `tsx watch` |
 | `npm run build` / `npm start` | Compile to `dist/` / run the compiled build |
-| `npm test` | Vitest: `/health` and auth stub tests (no database needed) |
+| `npm test` | Vitest: `/health`, password hashing and auth validation tests (no database needed) |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run db:generate` | Create a new SQL migration from `src/db/schema.ts` |
 | `npm run db:migrate` | Apply pending migrations to Neon |
@@ -100,7 +102,9 @@ curl http://localhost:4000/health
 | Method | Path | Notes |
 | --- | --- | --- |
 | GET | `/health` | Runs `SELECT 1` on Neon → `{ status: "ok", db: "connected" }` (503 if not) |
-| POST | `/auth/request-otp` | `{ phone }`. **Dev stub:** no SMS, OTP is always `123456` and is printed in the server console. Disabled in production until real SMS is added. |
+| POST | `/auth/register` | `{ name, email, password, language? }` → 201 `{ token, user, farm }`. Creates the user, a farm and an owner membership. Password: 8–128 characters, stored as a scrypt hash. Errors: `invalid_email`, `weak_password`, `email_taken` (409). |
+| POST | `/auth/login` | `{ email, password }` → `{ token, user, farm }`. Email is case-insensitive. Wrong email or password → 401 `invalid_credentials` (same answer for both). 10 failures in 15 min → 429 `too_many_attempts`. |
+| POST | `/auth/request-otp` | Phone login, **not used by the app yet.** `{ phone }`. **Dev stub:** no SMS, OTP is always `123456` and is printed in the server console. Disabled in production until real SMS is added. |
 | POST | `/auth/verify-otp` | `{ phone, otp, language? }` → `{ token, user, farm }`. First login creates the user, a farm and an owner membership. |
 | POST | `/sync/push` | Auth. `{ changes: { [table]: Row[] } }`. Upserts rows; a row only replaces the stored one if its `updated_at` is newer. |
 | GET | `/sync/pull?since=<ISO or ms>` | Auth. Rows changed after `since` for the user's farms → `{ changes, server_time, has_more }`. |
@@ -122,7 +126,10 @@ npm run android              # terminal 2: build + install on the running emulat
 - On Android 17 (API 37), debug builds ask for **Nearby devices / local network** permission on first
   launch. React Native's debug library adds it so the app can reach Metro and the local API.
   Tap **Allow**. Release builds do not request it.
-- First run: **Language → Phone number → OTP `123456` → Today tab.**
+- First run: **Language → Log in or Create account (email + password) → Name and farm → Animal count → Today tab.**
+- Debug builds open the app with any email and password when the server is off, to check the screens on their own. Release builds always need the server.
+- Phone + OTP login is planned; its screens (`PhoneScreen`, `OtpScreen`) and server routes are kept but not in the navigator.
+  Release builds always need the server.
 
 | Script | What it does |
 | --- | --- |
@@ -133,6 +140,16 @@ npm run android              # terminal 2: build + install on the running emulat
 | `npm run typecheck` | `tsc --noEmit` (strict) |
 | `npm run db:generate` | Create a new on-device SQLite migration from `src/db/schema.ts` |
 | `npm run android:clean` | `gradlew clean` (do this after adding native libraries) |
+
+### Sample data (Phase 1 UI)
+
+Screens read and write through `FarmRepository` (`src/repositories/types.ts`). Today it is backed by
+`src/mocks/mockRepository.ts`: a sample farm kept in memory, with a copy in the local `kv` table so entries
+survive a restart. **Nothing is sent to the server yet**, and "Sync now" only simulates a sync.
+
+To move to op-sqlite, implement the same four methods (`list`, `commit`, `pendingCount`, `sync`) and change
+`src/repositories/index.ts`. Fields marked `NEW` in `types.ts` must first be added to both database schemas.
+**More → Backup and sync** has development buttons to load the sample farm or clear it (to see empty screens).
 
 ### Mobile stack
 
@@ -168,5 +185,6 @@ stay in step for synced tables (same table and column names):
 
 ## Not done yet (by design)
 
-Real SMS OTP, feature screens (animals, milk, khata, mandi), photo upload, background sync, release
+Forgot password (needs an email service), real SMS OTP, op-sqlite repository for the feature screens, real Mandi listings and chat, voice help clips,
+speech-to-text, UPI QR on bills, photo and video upload, background sync, hi/te/ta/kn translations, release
 signing, and secure token storage (Android Keystore).
