@@ -1,0 +1,35 @@
+# Weekly dependency update PRs, grouped so they don't flood the repo.
+# React Native major upgrades need the upgrade helper, so majors are left to humans.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /server
+    schedule:
+      interval: weekly
+    groups:
+      server-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: npm
+    directory: /mobile
+    schedule:
+      interval: weekly
+    groups:
+      mobile-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # Pinned on purpose: typescript-eslint supports TypeScript < 6.1.
+      - dependency-name: typescript
+      # Upgrade together with the React Native upgrade helper.
+      - dependency-name: react-native
+      - dependency-name: "@react-native/*"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
