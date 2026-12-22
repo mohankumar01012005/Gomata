@@ -54,3 +54,36 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm test -- --ci
+
+  android:
+    name: Android (debug build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      # Caches Gradle dependencies and build outputs between runs.
+      - uses: gradle/actions/setup-gradle@v6
+      - run: npm ci
+      # One ABI is enough to prove the native build compiles, and it is much faster than all four.
+      # The runner image ships the Android SDK; missing SDK/NDK versions are installed by Gradle.
+      - name: Assemble debug APK
+        working-directory: mobile/android
+        run: ./gradlew assembleDebug -PreactNativeArchitectures=x86_64 --no-daemon
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gomata-debug-apk
+          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+          if-no-files-found: error

@@ -191,6 +191,8 @@ stay in step for synced tables (same table and column names):
 - CI (`.github/workflows/ci.yml`) runs on every PR:
   - **Server:** typecheck, Vitest, build.
   - **Mobile:** typecheck, ESLint, Prettier check, Jest.
+  - **Android:** debug APK build (x86_64 only, to keep it fast). The APK is attached to the run for 7 days
+    (Actions tab → run → Artifacts).
 
   Run the same commands locally before pushing.
 - Dependabot opens weekly grouped PRs for minor and patch updates. React Native and TypeScript upgrades are done by hand.
