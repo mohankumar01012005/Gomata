@@ -92,12 +92,16 @@ export const users = pgTable('users', {
   id: uuid('id').primaryKey(),
   // The user's current/default farm. Membership in many farms lives in farm_members.
   farm_id: uuid('farm_id').references((): AnyPgColumn => farms.id, { onDelete: 'set null' }),
-  phone: text('phone').notNull(),
+  // Email + password login for now; phone (OTP) login comes later, so phone is optional.
+  email: text('email'), // stored trimmed + lowercase
+  password_hash: text('password_hash'), // scrypt, see src/auth/password.ts
+  phone: text('phone'),
   name: text('name'),
   language: languageEnum('language').notNull().default('en'),
   ...timestamps,
 }, t => [
   uniqueIndex('users_phone_uq').on(t.phone),
+  uniqueIndex('users_email_uq').on(t.email),
   index('users_farm_updated_idx').on(t.farm_id, t.updated_at),
 ]);
 

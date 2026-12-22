@@ -9,7 +9,6 @@ import { syncRoutes } from './routes/sync.js';
 
 export interface JwtUser {
   sub: string; // user id
-  phone: string;
 }
 
 declare module '@fastify/jwt' {
