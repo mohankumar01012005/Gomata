@@ -183,6 +183,18 @@ stay in step for synced tables (same table and column names):
 4. Planned next: server-assigned change sequence (removes reliance on device clocks), background sync
    on reconnect, per-field conflict handling.
 
+## Contributing
+
+- Work on a branch (`feat/...`, `fix/...`, `docs/...`, `ci/...`) and open a pull request into `main`.
+- `main` is protected: no direct pushes or force pushes, and a PR can merge only when CI is green and
+  the branch is up to date with `main`.
+- CI (`.github/workflows/ci.yml`) runs on every PR:
+  - **Server:** typecheck, Vitest, build.
+  - **Mobile:** typecheck, ESLint, Prettier check, Jest.
+
+  Run the same commands locally before pushing.
+- Dependabot opens weekly grouped PRs for minor and patch updates. React Native and TypeScript upgrades are done by hand.
+
 ## Not done yet (by design)
 
 Forgot password (needs an email service), real SMS OTP, op-sqlite repository for the feature screens, real Mandi listings and chat, voice help clips,
