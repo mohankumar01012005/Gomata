@@ -12,7 +12,8 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,js,json}\"",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
-    "android:clean": "cd android && gradlew clean"
+    "android:clean": "cd android && gradlew clean",
+    "postinstall": "patch-package"
   },
   "dependencies": {
     "@op-engineering/op-sqlite": "^19.0.8",
@@ -57,6 +58,7 @@
     "drizzle-kit": "^0.31.11",
     "eslint": "^8.19.0",
     "jest": "^29.6.3",
+    "patch-package": "^8.0.1",
     "prettier": "2.8.8",
     "react-test-renderer": "19.3.0",
     "typescript": "^6.0.3"
