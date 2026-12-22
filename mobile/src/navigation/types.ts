@@ -1,9 +1,15 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
+import type { BreedingType, HealthType } from '@/repositories/types';
 
 export type OnboardingStackParamList = {
   Language: undefined;
+  Login: undefined;
+  SignUp: undefined;
+  // Phone + OTP login comes later; these screens are not in the navigator right now.
   Phone: undefined;
   Otp: { phone: string };
+  FarmSetup: undefined;
+  AnimalCount: undefined;
 };
 
 export type MainTabParamList = {
@@ -14,8 +20,44 @@ export type MainTabParamList = {
 };
 
 export type AppStackParamList = {
-  Tabs: NavigatorScreenParams<MainTabParamList>;
+  Tabs: NavigatorScreenParams<MainTabParamList> | undefined;
+  // Milk
+  MilkEntry: undefined;
+  MilkHistory: undefined;
+  // Animals
+  AnimalForm: { id?: string } | undefined;
+  AnimalDetail: { id: string };
+  BreedingForm: { animalId: string; type?: BreedingType };
+  HealthForm: { animalId: string; type?: HealthType };
+  // Dhaana
+  Dhaana: undefined;
+  FeedPlan: { feedId?: string } | undefined;
+  FeedPurchase: { feedId?: string } | undefined;
+  FeedTypes: undefined;
+  // Khata
+  Deliveries: undefined;
+  CustomerDetail: { id: string };
+  CustomerForm: { id?: string } | undefined;
+  Bill: { customerId: string };
+  Payment: { customerId?: string } | undefined;
+  TransactionForm: { id?: string; type?: 'income' | 'expense' } | undefined;
+  AnimalProfit: undefined;
+  UdhaarForm: { name?: string } | undefined;
+  UdhaarPerson: { name: string };
+  // Mandi
+  ListingDetail: { id: string };
+  CreateListing: { animalId?: string; listingId?: string } | undefined;
+  MyListings: undefined;
+  Chats: undefined;
+  Chat: { id: string };
+  // More
   More: undefined;
+  Profile: undefined;
+  Family: undefined;
+  LanguageSettings: undefined;
+  Reminders: undefined;
+  Backup: undefined;
+  Help: undefined;
 };
 
 export type RootParamList = OnboardingStackParamList & AppStackParamList;

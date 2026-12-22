@@ -1,15 +1,22 @@
-import { DefaultTheme, NavigationContainer, type Theme } from '@react-navigation/native';
+import {
+  DefaultTheme,
+  NavigationContainer,
+  type NavigationState,
+  type Theme,
+} from '@react-navigation/native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StatusBar, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { queryClient } from '@/api/queryClient';
+import { AppButton } from '@/components/AppButton';
 import { AppText } from '@/components/AppText';
-import { BigButton } from '@/components/BigButton';
+import { hideToast, ToastHost } from '@/components/Toast';
 import { initDb } from '@/db';
 import i18n from '@/i18n';
 import { RootNavigator } from '@/navigation/RootNavigator';
 import { useAppStore } from '@/store/appStore';
+import { useConnectionWatcher } from '@/store/connection';
 import { colors, spacing } from '@/theme';
 
 const navTheme: Theme = {
@@ -19,7 +26,7 @@ const navTheme: Theme = {
     primary: colors.primary,
     background: colors.background,
     card: colors.surface,
-    text: colors.text,
+    text: colors.textPrimary,
     border: colors.border,
   },
 };
@@ -55,26 +62,36 @@ function Splash({ error, onRetry }: { error?: string; onRetry?: () => void }) {
       {error ? (
         <>
           <AppText style={styles.splashError}>{error}</AppText>
-          {onRetry ? <BigButton label={i18n.t('common.retry')} onPress={onRetry} /> : null}
+          {onRetry ? <AppButton label={i18n.t('common.retry')} onPress={onRetry} /> : null}
         </>
       ) : (
-        <ActivityIndicator size="large" color={colors.textOnPrimary} />
+        <ActivityIndicator size="large" color={colors.onDark} />
       )}
     </View>
   );
 }
 
+let depth = 0;
+/** Opening a new screen puts away the old message. Going back keeps it, so Undo can still be used. */
+function onNavigate(state: NavigationState | undefined) {
+  const next = state?.routes.length ?? 0;
+  if (next > depth) hideToast();
+  depth = next;
+}
+
 export default function App() {
   const { state, retry } = useBootstrap();
+  useConnectionWatcher();
 
   return (
     <SafeAreaProvider>
       <StatusBar barStyle="light-content" />
       {state.status === 'ready' ? (
         <QueryClientProvider client={queryClient}>
-          <NavigationContainer theme={navTheme}>
+          <NavigationContainer theme={navTheme} onStateChange={onNavigate}>
             <RootNavigator />
           </NavigationContainer>
+          <ToastHost />
         </QueryClientProvider>
       ) : (
         <Splash error={state.status === 'error' ? state.message : undefined} onRetry={retry} />
@@ -90,8 +107,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.lg,
     padding: spacing.lg,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.dark,
   },
-  splashTitle: { color: colors.textOnPrimary },
-  splashError: { color: colors.textOnPrimary, textAlign: 'center' },
+  splashTitle: { color: colors.onDark },
+  splashError: { color: colors.onDark, textAlign: 'center' },
 });

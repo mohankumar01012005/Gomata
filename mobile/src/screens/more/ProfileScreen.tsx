@@ -1,0 +1,78 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  AppButton,
+  Card,
+  FormField,
+  ListItem,
+  NumberField,
+  Screen,
+  SectionHeader,
+  showToast,
+} from '@/components';
+import { useNav } from '@/navigation/useNav';
+import { useAppStore } from '@/store/appStore';
+import { normalizeIndianPhone } from '@/utils/phone';
+
+export function ProfileScreen() {
+  const { t } = useTranslation();
+  const nav = useNav();
+  const { profile, setProfile } = useAppStore();
+  const email = useAppStore(s => s.user?.email);
+  const [phone, setPhone] = useState(profile.phone.replace(/^\+91/, ''));
+  const badPhone = !!phone && !normalizeIndianPhone(phone);
+  const [form, setForm] = useState(profile);
+  const set = (key: 'name' | 'farmName' | 'village' | 'district') => (value: string) =>
+    setForm(f => ({ ...f, [key]: value }));
+  return (
+    <Screen
+      title={t('profile.title')}
+      testID="profile-screen"
+      footer={
+        <AppButton
+          icon="check"
+          label={t('common.save')}
+          disabled={!form.name.trim() || !form.village.trim() || badPhone}
+          onPress={() => {
+            setProfile({ ...form, phone: normalizeIndianPhone(phone) ?? '' });
+            showToast({
+              message: t('common.saved'),
+              tone: 'success',
+              onUndo: () => setProfile(profile),
+            });
+            nav.goBack();
+          }}
+        />
+      }
+    >
+      <FormField label={t('profile.name')} value={form.name} onChangeText={set('name')} />
+      {email ? (
+        <Card>
+          <ListItem icon="email-outline" title={email} subtitle={t('profile.emailHint')} />
+        </Card>
+      ) : null}
+      <NumberField
+        label={t('profile.phoneOptional')}
+        hint={t('profile.phoneUse')}
+        prefix="+91 "
+        placeholder="–"
+        maxLength={10}
+        value={phone}
+        onChange={setPhone}
+        error={badPhone ? t('onboarding.phoneInvalid') : null}
+      />
+      <SectionHeader title={t('profile.farm')} />
+      <FormField
+        label={t('profile.farmNameOptional')}
+        value={form.farmName}
+        onChangeText={set('farmName')}
+      />
+      <FormField label={t('profile.village')} value={form.village} onChangeText={set('village')} />
+      <FormField
+        label={t('profile.districtOptional')}
+        value={form.district}
+        onChangeText={set('district')}
+      />
+    </Screen>
+  );
+}

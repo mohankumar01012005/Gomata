@@ -1,0 +1,5 @@
+<resources>
+    <!-- Keep in step with src/theme/theme.ts -->
+    <color name="gomata_cream">#FFF8F0</color>
+    <color name="gomata_dark">#2B2B2B</color>
+</resources>

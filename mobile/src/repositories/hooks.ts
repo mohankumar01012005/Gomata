@@ -1,0 +1,71 @@
+import { useQuery } from '@tanstack/react-query';
+import { useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
+import { queryClient } from '@/api/queryClient';
+import { showToast } from '@/components/Toast';
+import { repository } from './index';
+import type { Change, TableName, Tables } from './types';
+
+const EMPTY: never[] = [];
+
+/** Live list of one table. Screens re-render after every commit that touches it. */
+export function useRows<K extends TableName>(table: K) {
+  const query = useQuery({
+    queryKey: ['rows', table],
+    queryFn: () => repository.list(table),
+    networkMode: 'always', // on-device data: never waits for the internet
+    staleTime: Infinity,
+  });
+  return { rows: query.data ?? (EMPTY as Tables[K][]), query };
+}
+
+export function usePendingCount(): number {
+  return (
+    useQuery({
+      queryKey: ['pending'],
+      queryFn: () => repository.pendingCount(),
+      networkMode: 'always',
+    }).data ?? 0
+  );
+}
+
+export async function refreshTables(tables?: Iterable<TableName>): Promise<void> {
+  const jobs = tables
+    ? [...new Set(tables)].map(t => queryClient.invalidateQueries({ queryKey: ['rows', t] }))
+    : [queryClient.invalidateQueries({ queryKey: ['rows'] })];
+  await Promise.all([...jobs, queryClient.invalidateQueries({ queryKey: ['pending'] })]);
+}
+
+/**
+ * Save changes, refresh the screens, then show a message with Undo.
+ * Resolves to false (and shows an error) when saving fails.
+ */
+export function useCommit() {
+  const { t } = useTranslation();
+  return useCallback(
+    async (changes: Change[], message?: string): Promise<boolean> => {
+      const tables = changes.map(c => c.table);
+      try {
+        const undo = await repository.commit(changes);
+        await refreshTables(tables);
+        if (message) {
+          showToast({
+            message,
+            tone: 'success',
+            onUndo: () => {
+              undo()
+                .then(() => refreshTables(tables))
+                .catch(() => showToast({ message: t('common.error'), tone: 'danger' }));
+            },
+          });
+        }
+        return true;
+      } catch (err) {
+        console.warn('Save failed', err);
+        showToast({ message: t('common.saveFailed'), tone: 'danger' });
+        return false;
+      }
+    },
+    [t],
+  );
+}

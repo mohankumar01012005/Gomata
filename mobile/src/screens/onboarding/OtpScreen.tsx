@@ -1,44 +1,53 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { verifyOtp } from '@/api/auth';
 import { apiErrorCode } from '@/api/client';
-import { AppText } from '@/components/AppText';
-import { BigButton } from '@/components/BigButton';
-import { BigInput } from '@/components/BigInput';
-import { Icon } from '@/components/Icon';
-import { Screen } from '@/components/Screen';
+import { AppButton, AppText, BigNumberPad, FieldError, Icon, Row, showToast } from '@/components';
 import type { OnboardingStackParamList } from '@/navigation/types';
 import { useAppStore } from '@/store/appStore';
-import { colors, fontSizes, spacing } from '@/theme';
+import { colors, radius } from '@/theme';
 import { formatPhone } from '@/utils/phone';
+import { OnboardingPage } from './OnboardingPage';
+import { DEV_OTP, sendOtp, signIn } from './session';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'Otp'>;
 
-const DEV_OTP = '123456'; // matches the server's development stub
+const LENGTH = 6;
+const RESEND_SECONDS = 30;
 
 export function OtpScreen({ navigation, route }: Props) {
   const { phone } = route.params;
   const { t } = useTranslation();
+  const language = useAppStore(s => s.language) ?? 'en';
   const [otp, setOtp] = useState('');
-  const language = useAppStore(s => s.language);
-  const setSession = useAppStore(s => s.setSession);
+  const [wait, setWait] = useState(RESEND_SECONDS);
 
-  const mutation = useMutation({
-    mutationFn: (code: string) => verifyOtp({ phone, otp: code, language: language ?? 'en' }),
-    // Setting the token swaps the navigator to the main tabs (opens on Today).
-    onSuccess: data => setSession(data),
+  useEffect(() => {
+    if (wait <= 0) return;
+    const timer = setTimeout(() => setWait(wait - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [wait]);
+
+  // Saving the session swaps the navigator to the farm setup screens.
+  const verify = useMutation({ mutationFn: (code: string) => signIn(phone, code, language) });
+  const resend = useMutation({
+    mutationFn: () => sendOtp(phone),
+    onSuccess: () => {
+      setWait(RESEND_SECONDS);
+      showToast({ message: t('onboarding.otpSentAgain'), tone: 'success' });
+    },
+    onError: () => showToast({ message: t('common.networkError'), tone: 'danger' }),
   });
 
-  const onChange = (value: string) => {
-    const code = value.replace(/\D/g, '').slice(0, 6);
+  const type = (code: string) => {
+    verify.reset();
     setOtp(code);
-    if (code.length === 6 && !mutation.isPending) mutation.mutate(code);
+    if (code.length === LENGTH) verify.mutate(code);
   };
 
-  const code = mutation.isError ? apiErrorCode(mutation.error) : null;
+  const code = verify.isError ? apiErrorCode(verify.error) : null;
   const error =
     code === null
       ? null
@@ -51,60 +60,64 @@ export function OtpScreen({ navigation, route }: Props) {
       : t('common.error');
 
   return (
-    <Screen scroll>
-      <View style={styles.header} testID="otp-screen">
-        <Icon name="message-processing-outline" size={56} color={colors.primary} />
-        <AppText variant="heading">{t('onboarding.otpTitle')}</AppText>
-        <AppText variant="caption">
-          {t('onboarding.otpHint', { phone: formatPhone(phone) })}
-        </AppText>
-      </View>
-
-      <BigInput
-        testID="otp-input"
-        style={[styles.input, otp ? styles.inputFilled : null]}
-        value={otp}
-        onChangeText={onChange}
-        placeholder={t('onboarding.otpPlaceholder')}
-        keyboardType="number-pad"
-        autoComplete="sms-otp"
-        textContentType="oneTimeCode"
-        maxLength={6}
-        autoFocus
-      />
-
-      {__DEV__ ? (
-        <AppText style={styles.devHint}>{t('onboarding.devOtpHint', { otp: DEV_OTP })}</AppText>
-      ) : null}
-      {error ? <AppText style={styles.error}>{error}</AppText> : null}
-
-      <BigButton
-        testID="verify-otp-button"
-        label={t('onboarding.verify')}
-        onPress={() => mutation.mutate(otp)}
-        disabled={otp.length !== 6}
-        loading={mutation.isPending}
-      />
-      <BigButton
-        variant="ghost"
-        icon="arrow-left"
-        label={t('onboarding.changeNumber')}
-        onPress={() => navigation.goBack()}
-      />
-    </Screen>
+    <OnboardingPage
+      testID="otp-screen"
+      title={t('onboarding.otpTitle')}
+      hint={t('onboarding.otpHint', { phone: formatPhone(phone) })}
+      onBack={navigation.goBack}
+      footer={
+        <>
+          <AppButton
+            testID="verify-otp-button"
+            label={t('onboarding.verify')}
+            onPress={() => verify.mutate(otp)}
+            disabled={otp.length !== LENGTH}
+            loading={verify.isPending}
+          />
+          <AppButton
+            variant="text"
+            icon="refresh"
+            label={wait > 0 ? t('onboarding.resendIn', { seconds: wait }) : t('onboarding.resend')}
+            disabled={wait > 0}
+            loading={resend.isPending}
+            onPress={() => resend.mutate()}
+          />
+        </>
+      }
+    >
+      <Row accessible accessibilityLabel={t('onboarding.otpDigits', { n: otp.length })}>
+        {Array.from({ length: LENGTH }, (_, i) => (
+          <View key={i} style={[styles.box, i === otp.length && styles.boxNext]}>
+            <AppText variant="title">{otp[i] ?? ''}</AppText>
+          </View>
+        ))}
+      </Row>
+      {error ? (
+        <FieldError text={error} />
+      ) : (
+        <Row>
+          <Icon name="message-processing-outline" size={22} color={colors.textSecondary} />
+          <AppText variant="caption" style={styles.flex}>
+            {__DEV__ ? t('onboarding.devOtpHint', { otp: DEV_OTP }) : t('onboarding.autoRead')}
+          </AppText>
+        </Row>
+      )}
+      <BigNumberPad value={otp} onChange={type} maxLength={LENGTH} keepZeros />
+    </OnboardingPage>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { alignItems: 'center', gap: spacing.sm, marginVertical: spacing.xl },
-  input: { textAlign: 'center' },
-  inputFilled: { letterSpacing: 12, fontSize: fontSizes.xxl },
-  devHint: {
-    textAlign: 'center',
-    color: colors.primaryDark,
-    backgroundColor: colors.primaryLight,
-    padding: spacing.sm,
-    borderRadius: 8,
+  flex: { flex: 1 },
+  box: {
+    flex: 1,
+    height: 64,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md,
+    borderWidth: 2,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
   },
-  error: { color: colors.danger, fontSize: fontSizes.md, textAlign: 'center' },
+  boxNext: { borderColor: colors.primary, backgroundColor: colors.primaryTint },
 });

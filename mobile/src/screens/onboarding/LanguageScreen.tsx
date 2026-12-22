@@ -1,34 +1,19 @@
-import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { AppText } from '@/components/AppText';
-import { Icon } from '@/components/Icon';
-import { LanguageList } from '@/components/LanguageList';
-import { Screen } from '@/components/Screen';
+import { LanguageList } from '@/components';
 import { useAppStore } from '@/store/appStore';
-import { colors, spacing } from '@/theme';
+import { OnboardingPage } from './OnboardingPage';
 
-/**
- * First-launch language picker. Picking a language stores it; RootNavigator then drops
- * this screen and the stack moves on to the Phone screen automatically.
- */
+/** Picking a language saves it; RootNavigator then moves on to the phone number by itself. */
 export function LanguageScreen() {
   const { t } = useTranslation();
-  const language = useAppStore(s => s.language);
-  const setLanguage = useAppStore(s => s.setLanguage);
-
+  const { language, setLanguage } = useAppStore();
   return (
-    <Screen scroll>
-      <View style={styles.header} testID="language-screen">
-        <Icon name="translate" size={56} color={colors.primary} />
-        <AppText variant="title">{t('common.appName')}</AppText>
-        <AppText variant="heading">{t('onboarding.chooseLanguage')}</AppText>
-        <AppText variant="caption">{t('onboarding.chooseLanguageHint')}</AppText>
-      </View>
+    <OnboardingPage
+      testID="language-screen"
+      title={t('onboarding.chooseLanguage')}
+      hint={t('onboarding.chooseLanguageHint')}
+    >
       <LanguageList selected={language} onSelect={setLanguage} />
-    </Screen>
+    </OnboardingPage>
   );
 }
-
-const styles = StyleSheet.create({
-  header: { alignItems: 'center', gap: spacing.sm, marginVertical: spacing.lg },
-});
