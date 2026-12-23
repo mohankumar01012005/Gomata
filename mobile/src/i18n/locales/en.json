@@ -184,7 +184,7 @@
   },
   "dev": {
     "title": "Sample data (development only)",
-    "text": "This build uses sample data kept on this phone. Nothing is sent to the server yet.",
+    "text": "Animals, milk, breeding and health records are real: saved on this phone and synced to the server. Customers, money, feed and Mandi still use sample data kept on this phone.",
     "load": "Load the sample farm",
     "clear": "Clear everything (see empty screens)"
   },

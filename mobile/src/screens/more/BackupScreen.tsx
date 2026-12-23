@@ -42,7 +42,8 @@ export function BackupScreen() {
     },
     onSuccess: async () => {
       setLastSyncAt(nowIso());
-      await refreshTables([]);
+      // Pulled rows may have changed any table.
+      await refreshTables();
       showToast({ message: t('sync.done'), tone: 'success' });
     },
     onError: () => showToast({ message: t('common.networkError'), tone: 'danger' }),
