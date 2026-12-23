@@ -3,8 +3,8 @@ import type { BreedingType, HealthType } from '@/repositories/types';
 
 export type OnboardingStackParamList = {
   Language: undefined;
-  Login: undefined;
-  SignUp: undefined;
+  /** Log in and sign up are one screen. */
+  Auth: undefined;
   // Phone + OTP login comes later; these screens are not in the navigator right now.
   Phone: undefined;
   Otp: { phone: string };

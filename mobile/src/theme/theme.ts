@@ -12,6 +12,7 @@ export const colors = {
 
   // Derived from the brand colours.
   primaryPressed: '#C2410C', // pressed orange button; also the only orange allowed for small text on cream
+  primarySoft: '#F9A470', // decoration only (login waves), never behind or as text
   primaryTint: '#FFE8D9', // light orange: selected chip background, soft highlights
   surface: '#FFFFFF', // light cards for forms and lists on cream
   textPrimary: '#2B2B2B', // main text on light backgrounds

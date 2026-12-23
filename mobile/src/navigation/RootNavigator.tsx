@@ -30,10 +30,9 @@ import { MoreScreen } from '@/screens/more/MoreScreen';
 import { ProfileScreen } from '@/screens/more/ProfileScreen';
 import { RemindersScreen } from '@/screens/more/RemindersScreen';
 import { AnimalCountScreen } from '@/screens/onboarding/AnimalCountScreen';
+import { AuthScreen } from '@/screens/onboarding/AuthScreen';
 import { FarmSetupScreen } from '@/screens/onboarding/FarmSetupScreen';
 import { LanguageScreen } from '@/screens/onboarding/LanguageScreen';
-import { LoginScreen } from '@/screens/onboarding/LoginScreen';
-import { SignUpScreen } from '@/screens/onboarding/SignUpScreen';
 import { MilkEntryScreen } from '@/screens/today/MilkEntryScreen';
 import { MilkHistoryScreen } from '@/screens/today/MilkHistoryScreen';
 import { useAppStore } from '@/store/appStore';
@@ -104,10 +103,11 @@ export function RootNavigator() {
                 <Stack.Screen name="AnimalCount" component={AnimalCountScreen} />
               </>
             ) : (
-              <>
-                <Stack.Screen name="Login" component={LoginScreen} />
-                <Stack.Screen name="SignUp" component={SignUpScreen} />
-              </>
+              <Stack.Screen
+                name="Auth"
+                component={AuthScreen}
+                options={{ animation: 'fade', contentStyle: { backgroundColor: colors.dark } }}
+              />
             )}
           </Stack.Group>
         )}

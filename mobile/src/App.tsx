@@ -11,6 +11,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { queryClient } from '@/api/queryClient';
 import { AppButton } from '@/components/AppButton';
 import { AppText } from '@/components/AppText';
+import { Logo, LOGO_SPLASH_SCALE } from '@/components/Logo';
 import { hideToast, ToastHost } from '@/components/Toast';
 import { initDb } from '@/db';
 import i18n from '@/i18n';
@@ -56,17 +57,20 @@ function useBootstrap() {
 function Splash({ error, onRetry }: { error?: string; onRetry?: () => void }) {
   return (
     <View style={styles.splash}>
-      <AppText variant="title" style={styles.splashTitle}>
-        Gomata
-      </AppText>
-      {error ? (
-        <>
-          <AppText style={styles.splashError}>{error}</AppText>
-          {onRetry ? <AppButton label={i18n.t('common.retry')} onPress={onRetry} /> : null}
-        </>
-      ) : (
-        <ActivityIndicator size="large" color={colors.onDark} />
-      )}
+      {/* Exactly in the middle: the login screen picks the logo up from this spot. */}
+      <View style={styles.splashLogo}>
+        <Logo />
+      </View>
+      <View style={styles.splashBelow}>
+        {error ? (
+          <>
+            <AppText style={styles.splashError}>{error}</AppText>
+            {onRetry ? <AppButton label={i18n.t('common.retry')} onPress={onRetry} /> : null}
+          </>
+        ) : (
+          <ActivityIndicator size="large" color={colors.onDark} />
+        )}
+      </View>
     </View>
   );
 }
@@ -105,10 +109,15 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.lg,
-    padding: spacing.lg,
     backgroundColor: colors.dark,
   },
-  splashTitle: { color: colors.onDark },
+  splashLogo: { transform: [{ scale: LOGO_SPLASH_SCALE }] },
+  splashBelow: {
+    position: 'absolute',
+    top: '58%',
+    left: spacing.lg,
+    right: spacing.lg,
+    gap: spacing.lg,
+  },
   splashError: { color: colors.onDark, textAlign: 'center' },
 });

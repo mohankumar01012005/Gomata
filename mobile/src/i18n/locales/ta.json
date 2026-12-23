@@ -751,7 +751,7 @@
     "version": "Version {{version}}"
   },
   "auth": {
-    "loginTitle": "Log in",
+    "loginTitle": "Welcome back",
     "loginHint": "Use the email and password of your Gomata account",
     "signupTitle": "Create your account",
     "signupHint": "It takes one minute. Your farm records stay safe in your account.",

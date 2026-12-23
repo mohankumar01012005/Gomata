@@ -11,6 +11,7 @@ export * from './Illustration';
 export * from './LanguageList';
 export * from './layout';
 export * from './ListItem';
+export * from './Logo';
 export * from './numbers';
 export * from './PhotoPicker';
 export * from './Progress';
