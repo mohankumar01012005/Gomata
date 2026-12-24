@@ -26,6 +26,7 @@ import type { AppStackParamList } from '@/navigation/types';
 import { useAnimalName } from '@/repositories/farm';
 import { useCommit, useRows } from '@/repositories/hooks';
 import { insert, update, type Animal, type NewRow } from '@/repositories/types';
+import { shownName } from '@/i18n/names';
 import { colors, radius, spacing } from '@/theme';
 import { addDays, formatAge, today } from '@/utils/date';
 import { newId } from '@/utils/id';
@@ -102,9 +103,13 @@ function AnimalWizard({
   );
   const breeds = useMemo(() => {
     const words = search.trim().toLowerCase();
-    const list = BREEDS[form.species].filter(b => b.toLowerCase().includes(words));
+    const list = BREEDS[form.species].filter(
+      b => b.toLowerCase().includes(words) || shownName(b).toLowerCase().includes(words),
+    );
     const typed = search.trim();
-    return typed && !list.some(b => b.toLowerCase() === words) ? [...list, typed] : list;
+    return typed && !list.some(b => [b, shownName(b)].some(n => n.toLowerCase() === words))
+      ? [...list, typed]
+      : list;
   }, [form.species, search]);
 
   const back = () => (step ? setStep(step - 1) : navigation.goBack());
@@ -233,7 +238,7 @@ function AnimalWizard({
         <>
           <SearchBar value={search} onChange={setSearch} placeholder={t('animals.breedSearch')} />
           <ChipGroup
-            options={breeds.map(b => ({ value: b, label: b }))}
+            options={breeds.map(b => ({ value: b, label: shownName(b) }))}
             selected={[form.breed]}
             onPress={breed => set({ breed: breed === form.breed ? null : breed })}
           />

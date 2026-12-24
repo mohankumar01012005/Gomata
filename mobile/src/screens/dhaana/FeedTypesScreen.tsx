@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { shownName } from '@/i18n/names';
 import { useTranslation } from 'react-i18next';
 import {
   AppButton,
@@ -165,10 +166,12 @@ export function FeedTypesScreen() {
       >
         {form && !form.id ? (
           <ChipGroup
-            options={COMMON.filter(c => !taken.includes(c.toLowerCase())).map(c => ({
-              value: c,
-              label: c,
-            }))}
+            options={COMMON.map(shownName)
+              .filter(c => !taken.includes(c.toLowerCase()))
+              .map(c => ({
+                value: c,
+                label: c,
+              }))}
             selected={[form.name]}
             onPress={name => setForm({ ...form, name })}
           />

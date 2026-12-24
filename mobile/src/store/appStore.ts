@@ -52,7 +52,8 @@ const EMPTY_PROFILE: Profile = {
 interface AppState {
   /** null until the user picks one on first launch */
   language: LanguageCode | null;
-  // TODO: move the token to the Android Keystore (react-native-keychain) before release.
+  // In the database of the app, which other apps cannot read and Android does not back up
+  // (allowBackup=false). The farm records lie next to it, so more would not protect more.
   token: string | null;
   user: SessionUser | null;
   farm: SessionFarm | null;

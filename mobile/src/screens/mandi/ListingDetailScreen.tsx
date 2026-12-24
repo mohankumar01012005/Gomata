@@ -31,6 +31,7 @@ import {
 } from '@/components';
 import { refreshMandi, useListing } from '@/mandi/hooks';
 import type { AppStackParamList } from '@/navigation/types';
+import { shownHealth } from '@/i18n/names';
 import { colors, radius, spacing } from '@/theme';
 import { callPhone } from '@/utils/contact';
 import { formatDate } from '@/utils/date';
@@ -306,7 +307,7 @@ function VerifiedCard({
       {proof.vaccinations.length ? (
         <Tag
           icon="needle"
-          label={t('mandi.vaccinated', { names: proof.vaccinations.join(', ') })}
+          label={t('mandi.vaccinated', { names: proof.vaccinations.map(shownHealth).join(', ') })}
         />
       ) : null}
       {listing.last_calving ? (

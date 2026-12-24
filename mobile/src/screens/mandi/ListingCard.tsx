@@ -13,6 +13,7 @@ import {
   Tag,
   VerifiedBadge,
 } from '@/components';
+import { shownName } from '@/i18n/names';
 import { colors, radius } from '@/theme';
 import { inr, litres } from '@/utils/format';
 
@@ -20,7 +21,7 @@ import { inr, litres } from '@/utils/format';
 export function useListingName() {
   const { t } = useTranslation();
   return (l: Pick<ListingCardData, 'breed' | 'species'>) =>
-    [l.breed, t(`species.${l.species}`)].filter(Boolean).join(' ');
+    [l.breed && shownName(l.breed), t(`species.${l.species}`)].filter(Boolean).join(' ');
 }
 
 export const placeOf = (l: Pick<ListingCardData, 'location' | 'district'>): string =>

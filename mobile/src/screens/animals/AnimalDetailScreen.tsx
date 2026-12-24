@@ -37,6 +37,7 @@ import { remove, update, type Animal, type Change } from '@/repositories/types';
 import { EligibilityCard } from '@/screens/mandi/EligibilityCard';
 import { MoneySummary } from '@/screens/khata/MoneySummary';
 import { ReminderRow } from '@/screens/more/ReminderRow';
+import { shownHealth, shownName } from '@/i18n/names';
 import { colors } from '@/theme';
 import { averageLitres, dailyLitres, eligibility, isActive, milkDrop } from '@/utils/animals';
 import { addDays, dayNumber, formatAge, formatDate, formatDay, monthOf, today } from '@/utils/date';
@@ -103,7 +104,9 @@ function AnimalHeader({ animal }: { animal: Animal }) {
       <AnimalAvatar species={animal.species} photo={animal.photo_url} size={104} />
       <Stack flex>
         <AppText variant="subheading">
-          {[t(`species.${animal.species}`), animal.breed].filter(Boolean).join(' · ')}
+          {[t(`species.${animal.species}`), animal.breed && shownName(animal.breed)]
+            .filter(Boolean)
+            .join(' · ')}
         </AppText>
         <AppText color="textSecondary">
           {[age, animal.tag_no && t('animals.tag', { tag: animal.tag_no })]
@@ -339,7 +342,7 @@ function Timeline({ animal, only }: { animal: Animal; only?: 'events' }) {
       id: e.id,
       date: e.date,
       icon: HEALTH_ICONS[e.type],
-      title: `${t(`health.${e.type}`)}: ${e.name}`,
+      title: `${t(`health.${e.type}`)}: ${shownHealth(e.name)}`,
       detail: [e.cost ? inr(e.cost) : null, e.vet_name].filter(Boolean).join(' · '),
       del: removeHealth(animal, e.id, health, reminders),
     })),

@@ -16,6 +16,7 @@ import { useAnimalName } from '@/repositories/farm';
 import { useCommit, useRows } from '@/repositories/hooks';
 import type { HealthType } from '@/repositories/types';
 import { addDays, today } from '@/utils/date';
+import { shownHealth } from '@/i18n/names';
 import { addHealth, nextDose, VACCINES, vaccinesFor } from '@/utils/health';
 import { toNumber } from '@/utils/numberInput';
 import { HEALTH_ICONS, HEALTH_NAMES } from './options';
@@ -55,7 +56,7 @@ export function HealthFormScreen({ navigation, route }: Props) {
   const names =
     type === 'vaccination'
       ? vaccines.map(v => ({ value: v.name as string, label: t(`vaccine.${v.name}`) }))
-      : HEALTH_NAMES[type].map(n => ({ value: n, label: n }));
+      : HEALTH_NAMES[type].map(n => ({ value: n, label: shownHealth(n) }));
 
   const save = async () => {
     if (!animal) return;

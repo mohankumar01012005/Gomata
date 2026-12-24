@@ -24,6 +24,7 @@ import { useNav } from '@/navigation/useNav';
 import type { Species } from '@/repositories/types';
 import { BREEDS, SPECIES } from '@/screens/animals/options';
 import { useAppStore } from '@/store/appStore';
+import { shownName } from '@/i18n/names';
 import { colors, radius, spacing, touch } from '@/theme';
 import { groupIndian } from '@/utils/format';
 import { ListingCard } from './ListingCard';
@@ -227,7 +228,7 @@ export function MandiScreen() {
         {filters.species ? (
           <ChipGroup
             label={t('animalStep.breed')}
-            options={BREEDS[filters.species].map(b => ({ value: b, label: b }))}
+            options={BREEDS[filters.species].map(b => ({ value: b, label: shownName(b) }))}
             selected={filters.breeds}
             onPress={b =>
               set({

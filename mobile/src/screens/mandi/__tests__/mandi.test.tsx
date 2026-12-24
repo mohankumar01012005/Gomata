@@ -222,7 +222,7 @@ it('warns about unchecked details, and shows the proof of a verified animal', as
   );
   await show(ListingDetailScreen, { id: 'l2' });
   expect(page()).toContain('9.4 Laverage per day over 30 days');
-  expect(page()).toContain('Vaccinated: FMD, HS');
+  expect(page()).toContain('Vaccinated: Foot and mouth (FMD), Galghotu (HS)');
   expect(page()).toContain('Cows are for dairy and breeding only');
   // The video costs data, so it loads only after a tap.
   const videos = () => screen.root.findAll(n => (n.type as string) === 'Video').length;

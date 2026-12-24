@@ -48,3 +48,7 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# The key for Google Play (docs/RELEASE.md)
+keystore.properties
+*.pepk

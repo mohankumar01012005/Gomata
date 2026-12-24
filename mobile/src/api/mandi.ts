@@ -1,3 +1,4 @@
+import { storedName } from '@/i18n/names';
 import type { AnimalStatus, BreedingType, HealthType, Species } from '@/repositories/types';
 import { api } from './client';
 
@@ -156,7 +157,7 @@ export function browseParams(f: BrowseFilters, offset: number): Record<string, s
     ...(f.pregnant !== 'any' && { pregnant: String(f.pregnant === 'yes') }),
     ...(f.verified && { verified: 'true' }),
     ...(f.myDistrict && { my_district: 'true' }),
-    ...(f.search.trim() && { q: f.search.trim() }),
+    ...(f.search.trim() && { q: storedName(f.search.trim()) }),
   };
 }
 
