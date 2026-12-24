@@ -1,0 +1,10 @@
+// The release build as a second app next to the real one: own name in Android, own storage, and
+// allowed to talk to the test server on this computer. Used by build.mjs only.
+allprojects { p ->
+  p.plugins.withId('com.android.application') {
+    p.androidComponents.finalizeDsl { dsl ->
+      dsl.defaultConfig.applicationId = 'com.gomata.qa'
+      dsl.sourceSets.getByName('release').manifest.srcFile(new File(p.rootDir, '../.maestro/AndroidManifest.xml'))
+    }
+  }
+}

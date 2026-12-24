@@ -1,0 +1,20 @@
+appId: com.gomata.qa
+name: language
+---
+# Telugu and back. The help pages speak and explain in the new language.
+- runFlow: open.yaml
+- tapOn: { id: 'header-more-button' }
+- tapOn: { id: 'more-LanguageSettings' }
+- tapOn: { id: 'language-te' }
+- assertVisible: 'భాష'
+- tapOn: { id: 'header-back' }
+- scrollUntilVisible:
+    element: { id: 'more-Help' }
+- tapOn: { id: 'more-Help' }
+- tapOn: { id: 'guide-milk' }
+- assertVisible: '.*పాలు రాయండి.*'
+- tapOn: { id: 'header-back' }
+- tapOn: { id: 'header-back' }
+- tapOn: { id: 'more-LanguageSettings' }
+- tapOn: { id: 'language-en' }
+- assertVisible: 'Language'

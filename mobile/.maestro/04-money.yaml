@@ -1,0 +1,17 @@
+appId: com.gomata.qa
+name: money
+---
+- runFlow: open.yaml
+- tapOn: { id: 'tab-Khata' }
+- tapOn: 'Money'
+- tapOn: { id: 'add-expense' }
+- tapOn: 'Medicine'
+- tapOn: { id: 'amount' }
+- tapOn: { id: 'key-2' }
+- tapOn: { id: 'key-5' }
+- tapOn: { id: 'key-0' }
+- tapOn: { id: 'number-done' }
+- tapOn: { id: 'save-transaction' }
+- assertVisible: { id: 'money-summary' }
+- scrollUntilVisible:
+    element: '.*₹250.*'

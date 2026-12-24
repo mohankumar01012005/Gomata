@@ -6,7 +6,9 @@ Built for low-end phones and users with basic smartphone skills: big buttons, bi
 
 ```
 gomata/
+├── docs/                   RELEASE.md (Google Play, step by step), store-listing.md
 ├── mobile/                 React Native CLI app (TypeScript, New Architecture)
+│   ├── .maestro/           End-to-end tests of the release build, on an emulator
 │   ├── android/            Native Android project
 │   ├── index.js            Entry (loads crypto polyfill, registers App)
 │   └── src/
@@ -18,6 +20,7 @@ gomata/
 │       ├── i18n/           i18next setup + locales/{en,hi,te,ta,kn}.json
 │       ├── mandi/          Marketplace: server queries with a saved copy, posting, sale and hand-over
 │       ├── navigation/     Root stack (onboarding / app) + bottom tabs
+│       ├── reports/        Anonymous page counts and crash reports, sent to our own server
 │       ├── repositories/   FarmRepository interface, hooks (useRows, useCommit). Swap storage here
 │       ├── screens/        onboarding, today, animals, dhaana, khata, mandi, more
 │       ├── store/          Zustand app store (persisted in SQLite)
@@ -33,7 +36,8 @@ gomata/
 │   │   ├── env.ts          Env var validation
 │   │   ├── db/             schema.ts, client.ts (Neon HTTP), migrate.ts
 │   │   ├── mandi/          Blue tick rules, listings
-│   │   └── routes/         health, auth (email + password; dev OTP stub), farm, sync, media, mandi
+│   │   └── routes/         health, auth (email + password; OTP), farm, sync, media, mandi,
+│   │                       reports, legal (/privacy, /delete-account)
 │   └── test/               Vitest tests (on a throwaway Postgres)
 └── README.md
 ```
@@ -93,7 +97,8 @@ curl http://localhost:4000/health
 | --- | --- |
 | `npm run dev` | Start the API with `tsx watch` |
 | `npm run build` / `npm start` | Compile to `dist/` / run the compiled build |
-| `npm test` | Vitest: `/health`, password hashing and auth validation tests (no database needed) |
+| `npm test` | Vitest: all routes on a throwaway Postgres inside the test (no database needed) |
+| `npm run reports` | Crashes and most used pages of the last days |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run db:generate` | Create a new SQL migration from `src/db/schema.ts` |
 | `npm run db:migrate` | Apply pending migrations to Neon |
@@ -137,7 +142,9 @@ npm run android              # terminal 2: build + install on the running emulat
 | --- | --- |
 | `npm start` | Metro bundler (`npm start -- --reset-cache` after changing babel/metro config) |
 | `npm run android` | Build and install the debug app |
-| `npm test` | Jest unit tests |
+| `npm test` | Jest: unit tests, screens on real SQLite, and phones against the real server |
+| `maestro test .maestro` | End-to-end flows on an emulator, see [docs/RELEASE.md](docs/RELEASE.md#end-to-end-tests) |
+| `npm run release:check` | What is still missing for Google Play |
 | `npm run lint` / `npm run format` | ESLint / Prettier |
 | `npm run typecheck` | `tsc --noEmit` (strict) |
 | `npm run db:generate` | Create a new on-device SQLite migration from `src/db/schema.ts` |
@@ -180,8 +187,9 @@ npm run android              # terminal 2: build + install on the running emulat
   driver targets an older op-sqlite API, so we connect through Drizzle's `sqlite-proxy` driver
   (`src/db/client.ts`) and apply drizzle-kit migrations with a small runner (`src/db/migrate.ts`).
 - Zustand (app state, persisted in SQLite), TanStack Query (server calls), axios
-- i18next + react-i18next: `en`, `hi`, `te`, `ta`, `kn`. All five files currently contain English text;
-  translators only need to edit the JSON values.
+- i18next + react-i18next: `en`, `hi`, `te`, `ta`, `kn`. A test checks that no text, placeholder or button name is
+  missing. Breeds, feeds and illnesses are stored in English and translated when shown (`src/i18n/names.ts`).
+  hi, te, ta and kn still need a check by native speakers.
 - `@react-native-vector-icons/material-design-icons` (the new per-family package; the old
   `react-native-vector-icons` package is deprecated)
 
@@ -219,7 +227,6 @@ stay in step for synced tables (same table and column names):
 
 ## Not done yet (by design)
 
-Forgot password (needs an email service), real SMS OTP, online storage for photos and videos (now in a folder of the
+Forgot password (needs an email service), a company that sends the SMS codes (`server/src/sms.ts`), online storage for photos and videos (now in a folder of the
 server), notifications for chat messages while the app is closed (needs a push service), a screen to review reported
-listings, reading aloud on every page (now on the help pages), speech-to-text, hi/te/ta/kn translations, release
-signing, and secure token storage (Android Keystore).
+listings, and blocking a person or reporting a chat.

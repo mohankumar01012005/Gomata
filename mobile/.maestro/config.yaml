@@ -1,0 +1,14 @@
+# The order: each flow goes on where the one before stopped.
+flows:
+  - '0*.yaml'
+executionOrder:
+  continueOnFailure: false
+  flowsOrder:
+    - start
+    - milk
+    - customer
+    - money
+    - offline
+    - language
+    - mandi
+    - account

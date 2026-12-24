@@ -12,6 +12,7 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,js,json}\"",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
+    "release:check": "node scripts/release-check.mjs",
     "android:clean": "cd android && gradlew clean",
     "postinstall": "patch-package"
   },

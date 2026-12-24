@@ -1,0 +1,24 @@
+appId: com.gomata.qa
+name: customer
+---
+# A milk customer gets milk, a bill, and pays.
+- runFlow: open.yaml
+- tapOn: { id: 'tab-Khata' }
+- tapOn: 'Add customer|Add milk customer'
+- tapOn: { id: 'customer-name' }
+- inputText: 'Sunita'
+- tapOn: { id: 'customer-litres' }
+- tapOn: { id: 'key-2' }
+- tapOn: { id: 'number-done' }
+- tapOn: { id: 'save-customer' }
+- tapOn: { id: 'open-deliveries' }
+- tapOn: 'Sunita, .*'
+- assertVisible: '1 / 1'
+- tapOn: { id: 'header-back' }
+- tapOn: 'Sunita.*'
+- assertVisible: { id: 'customer-detail-screen' }
+- tapOn: { id: 'make-bill' }
+- assertVisible: { id: 'bill-paper' }
+- tapOn: { id: 'mark-paid' }
+- tapOn: { id: 'paid-cash' }
+- assertVisible: 'Paid'

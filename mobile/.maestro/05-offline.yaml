@@ -1,0 +1,28 @@
+appId: com.gomata.qa
+name: offline
+# Also when the flow fails: never leave the phone without internet.
+onFlowComplete:
+  - setAirplaneMode: disabled
+---
+# Without internet: the app starts, saves, and says so. With internet everything is sent.
+- setAirplaneMode: enabled
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: { id: 'today-screen' }
+    timeout: 20000
+- tapOn: { id: 'tab-Animals' }
+- tapOn: { id: 'add-animal' }
+- tapOn: { id: 'species-buffalo' }
+- tapOn: { id: 'wizard-next' }
+- tapOn: 'Save now, add the rest later'
+- assertVisible: { id: 'animal-detail-screen' }
+- tapOn: { id: 'header-back' }
+- assertVisible: 'Buffalo.*'
+- setAirplaneMode: disabled
+- tapOn: { id: 'tab-Today' }
+- tapOn: { id: 'header-more-button' }
+- tapOn: { id: 'more-Backup' }
+- extendedWaitUntil:
+    visible: { text: '0', below: 'Waiting to sync' }
+    timeout: 60000
