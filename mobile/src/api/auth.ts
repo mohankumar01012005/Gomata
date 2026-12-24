@@ -30,6 +30,11 @@ export async function saveMe(me: { name: string; language: LanguageCode }): Prom
   await api.patch('/auth/me', me);
 }
 
+/** For good, with the farm of this user. The password is asked again. */
+export async function deleteAccount(password: string): Promise<void> {
+  await api.post('/auth/delete-account', { password });
+}
+
 export async function login(input: { email: string; password: string }): Promise<SessionResponse> {
   const { data } = await api.post<SessionResponse>('/auth/login', input);
   return data;

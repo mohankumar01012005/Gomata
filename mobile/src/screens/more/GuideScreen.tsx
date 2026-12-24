@@ -1,11 +1,9 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { AppButton, AppText, Card, Row, Screen } from '@/components';
+import { AppButton, AppText, Card, Row, Screen, VoiceHelpButton } from '@/components';
 import type { AppStackParamList } from '@/navigation/types';
 import { useNav } from '@/navigation/useNav';
-import { useSpeech, voiceFor } from '@/speech/useSpeech';
-import { useAppStore } from '@/store/appStore';
 import { colors, radius } from '@/theme';
 import { GUIDES } from './guides';
 
@@ -14,21 +12,16 @@ export function GuideScreen({ route }: NativeStackScreenProps<AppStackParamList,
   const { t } = useTranslation();
   const nav = useNav();
   const { name } = route.params;
-  const language = useAppStore(s => s.language) ?? 'en';
-  const { speaking, speak, stop } = useSpeech();
   const title = t(`help.clip_${name}`);
   const steps = t(`help.steps_${name}`).split('\n');
   const { to } = GUIDES[name];
 
-  const listen = () =>
-    speaking
-      ? stop()
-      : speak([title, ...steps].join('.\n'), voiceFor(language, 'help', `steps_${name}`));
+  const words = [title, ...steps].join('.\n');
   return (
     <Screen
       title={title}
       testID="guide-screen"
-      onListen={listen}
+      listenText={words}
       footer={
         <AppButton
           testID="guide-open"
@@ -43,13 +36,7 @@ export function GuideScreen({ route }: NativeStackScreenProps<AppStackParamList,
         />
       }
     >
-      <AppButton
-        testID="guide-listen"
-        variant="secondary"
-        icon={speaking ? 'stop' : 'volume-high'}
-        label={t(speaking ? 'help.stop' : 'common.listen')}
-        onPress={listen}
-      />
+      <VoiceHelpButton wide text={words} />
       <Card>
         {steps.map((step, i) => (
           <Row key={step} gap="md" top>

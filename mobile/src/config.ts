@@ -18,4 +18,6 @@ export const config = {
   apiTimeoutMs: 15000,
   /** Shown under Help as "Call us", like '+919876543210'. Empty: the buttons are not shown. */
   supportPhone: '',
+  /** Google Play asks for a public page. Our server shows it. */
+  privacyUrl: `${__DEV__ ? DEV_API_URL : PROD_API_URL}/privacy`,
 } as const;

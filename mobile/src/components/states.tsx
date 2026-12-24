@@ -1,40 +1,60 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { resources } from '@/i18n';
+import { useSpeech } from '@/speech/useSpeech';
 import { colors, radius, spacing, touch } from '@/theme';
 import { AppButton } from './AppButton';
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
 import { Illustration, type IllustrationName } from './Illustration';
 import { Row, Stack } from './layout';
-import { showToast } from './Toast';
 
-/** Plays a recorded help clip. Placeholder until the clips are recorded. */
-/** `dark`: on a tangerine header. `blue`: on the blue sign-up header. */
+/** Pages with a text to read aloud: listen.<name> in the locale files. */
+export type ListenName = keyof (typeof resources)['en']['translation']['listen'];
+
+/** "animal-form-screen" -> "animal_form", when there is a text for that page. */
+export function listenNameOf(testID: string | undefined): ListenName | undefined {
+  const name = testID?.replace(/-screen$/, '').replace(/-/g, '_');
+  return name && name in resources.en.translation.listen ? (name as ListenName) : undefined;
+}
+
+/**
+ * Reads a text aloud, or the explanation of a page. A second tap stops it.
+ * `dark`: on a tangerine header. `blue`: on the blue sign-up header.
+ */
 export function VoiceHelpButton({
   dark,
   blue,
   wide,
-  onPress,
+  page,
+  text,
 }: {
   dark?: boolean;
   blue?: boolean;
   wide?: boolean;
-  onPress?: () => void;
+  page?: ListenName;
+  text?: string;
 }) {
-  const color = dark ? 'onBrand' : blue ? 'onPrimary' : 'primaryPressed';
   const { t } = useTranslation();
+  const { speaking, speak, stop } = useSpeech();
+  const words = text ?? (page && t(`listen.${page}`));
+  if (!words) return null;
+  const color = dark ? 'onBrand' : blue ? 'onPrimary' : 'primaryPressed';
   return (
     <Pressable
       testID="voice-help"
       accessibilityRole="button"
-      accessibilityLabel={t('common.listenHelp')}
-      onPress={onPress ?? (() => showToast({ message: t('common.listenSoon') }))}
+      accessibilityLabel={t(speaking ? 'common.stop' : 'common.listenHelp')}
+      onPress={() => {
+        if (speaking) stop();
+        else void speak(words);
+      }}
       style={wide ? styles.listenWide : [styles.listen, blue && styles.listenBlue]}
     >
-      <Icon name="volume-high" size={26} color={colors[color]} />
+      <Icon name={speaking ? 'stop' : 'volume-high'} size={26} color={colors[color]} />
       <AppText variant={wide ? 'bold' : 'tiny'} color={color}>
-        {t('common.listen')}
+        {t(speaking ? 'common.stop' : 'common.listen')}
       </AppText>
     </Pressable>
   );
@@ -59,7 +79,7 @@ export function EmptyState({
       <AppText variant="subheading" center>
         {text}
       </AppText>
-      <VoiceHelpButton wide />
+      <VoiceHelpButton wide text={text} />
       {action && onAction ? (
         <View style={styles.full}>
           <AppButton label={action} icon={actionIcon} onPress={onAction} />

@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { colors, spacing, touch } from '@/theme';
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
-import { VoiceHelpButton } from './states';
+import { listenNameOf, VoiceHelpButton } from './states';
 import { OfflineBanner } from './SyncStatus';
 
 interface Props {
@@ -23,8 +23,8 @@ interface Props {
   tab?: boolean;
   /** Runs instead of going back (multi-step forms). */
   onBack?: () => void;
-  /** Reads this page aloud. Without it the button says that voice help is coming. */
-  onListen?: () => void;
+  /** What "Listen" reads. Otherwise the text of the page, found by its testID. */
+  listenText?: string;
   testID?: string;
 }
 
@@ -66,7 +66,7 @@ export function Screen({
   scroll = true,
   tab,
   onBack,
-  onListen,
+  listenText,
   testID,
 }: Props) {
   const insets = useSafeAreaInsets();
@@ -92,7 +92,7 @@ export function Screen({
           >
             {title}
           </AppText>
-          <VoiceHelpButton dark onPress={onListen} />
+          <VoiceHelpButton dark page={listenNameOf(testID)} text={listenText} />
           {headerRight}
         </View>
         {headerExtra}

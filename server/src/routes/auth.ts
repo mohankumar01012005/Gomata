@@ -1,10 +1,10 @@
 /**
  * Login.
  * - Email + password (what the app uses now): POST /auth/register, POST /auth/login.
- * - Phone + OTP, DEVELOPMENT STUB kept for later: no SMS is sent; the OTP is always 123456
- *   and is printed to the server console. Real SMS (MSG91 / Twilio etc.) comes later.
+ * - Phone + OTP: ready, but the app does not use it until an SMS provider is chosen (src/sms.ts).
+ *   While developing no SMS is sent and the code is always 123456.
  */
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
@@ -12,10 +12,15 @@ import { getDummyHash, hashPassword, verifyPassword } from '../auth/password.js'
 import { farmMembers, farms, users } from '../db/schema.js';
 import { isDev } from '../env.js';
 import { currentFarm, publicFarm } from '../farm.js';
+import type { MediaStorage } from '../media/storage.js';
+import type { SmsSender } from '../sms.js';
 
 export const DEV_OTP = '123456';
 const OTP_TTL_MS = 5 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
+/** Every SMS costs money: a code at most twice a minute and five times an hour for one number. */
+const OTP_WAIT_MS = 30 * 1000;
+const OTP_MAX_PER_HOUR = 5;
 
 export const PASSWORD_MIN = 8;
 const PASSWORD_MAX = 128;
@@ -55,6 +60,7 @@ const LoginBody = z.object({
   password: z.string().min(1).max(PASSWORD_MAX),
 });
 
+const DeleteBody = z.object({ password: z.string().min(1).max(PASSWORD_MAX) });
 const MeBody = z.object({ name: z.string().trim().min(1).max(80), language: Language });
 /** A phone that syncs regularly gets a new login pass in time and is never logged out. */
 const RENEW_AFTER_S = 24 * 60 * 60;
@@ -104,9 +110,10 @@ const isUniqueViolation = (err: unknown): boolean => {
   return false;
 };
 
-export const authRoutes: FastifyPluginAsync = async app => {
+export const authRoutes = (storage: MediaStorage | null, sms: SmsSender | null): FastifyPluginAsync => async app => {
   // In-memory stores are fine for a single process. Move to Redis/DB when the API scales out.
   const pending = new Map<string, { otp: string; expiresAt: number; attempts: number }>();
+  const sentTo = new Map<string, number[]>();
   const failures = new Map<string, { count: number; resetAt: number }>();
 
   const isLocked = (email: string) => {
@@ -192,18 +199,63 @@ export const authRoutes: FastifyPluginAsync = async app => {
     return { ok: true };
   });
 
-  // ---- Phone + OTP (dev stub, not used by the app yet) ---------------------------------
+  /**
+   * Deletes the account for good, with the user's own farm, its records, photos and listings.
+   * On a family farm of somebody else, what this user wrote stays with that farm.
+   */
+  app.post('/delete-account', { onRequest: app.authenticate }, async (req, reply) => {
+    const body = DeleteBody.safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: 'invalid_request' });
+    const db = app.requireDb();
+    const [user] = await db.select().from(users).where(eq(users.id, req.user.sub)).limit(1);
+    if (!user?.password_hash) return reply.code(401).send({ error: 'unauthorized' });
+    const lock = `delete:${user.id}`;
+    if (isLocked(lock)) return reply.code(429).send({ error: 'too_many_attempts' });
+    // Somebody holding the unlocked phone must not be able to do this.
+    if (!(await verifyPassword(body.data.password, user.password_hash))) {
+      recordFailure(lock);
+      return reply.code(403).send({ error: 'wrong_password' });
+    }
+    const own = await db.select({ id: farms.id }).from(farms).where(eq(farms.owner_id, user.id));
+    // Rows that belong to the farm or the user go with them (ON DELETE CASCADE).
+    await db.batch([
+      db.delete(farms).where(eq(farms.owner_id, user.id)),
+      db.delete(users).where(eq(users.id, user.id)),
+    ]);
+    for (const farm of own) {
+      await storage?.removeFarm(farm.id).catch(err => app.log.error(err, `files of farm ${farm.id} are left`));
+    }
+    return { ok: true };
+  });
+
+  // ---- Phone + OTP (not used by the app yet) -------------------------------------------
 
   app.post('/request-otp', async (req, reply) => {
     const body = PhoneBody.safeParse(req.body);
     const phone = body.success ? normalizePhone(body.data.phone) : null;
     if (!phone) return reply.code(400).send({ error: 'invalid_phone' });
 
-    if (!isDev(app.env)) {
+    if (!sms && !isDev(app.env)) {
       return reply.code(501).send({ error: 'sms_not_configured' });
     }
-    pending.set(phone, { otp: DEV_OTP, expiresAt: Date.now() + OTP_TTL_MS, attempts: 0 });
-    app.log.info(`[DEV OTP] ${phone} -> ${DEV_OTP}`);
+    const otp = sms ? String(randomInt(1_000_000)).padStart(6, '0') : DEV_OTP;
+    if (sms) {
+      const now = Date.now();
+      const sent = (sentTo.get(phone) ?? []).filter(at => at > now - 60 * 60 * 1000);
+      if (sent.length >= OTP_MAX_PER_HOUR || now - (sent.at(-1) ?? 0) < OTP_WAIT_MS) {
+        return reply.code(429).send({ error: 'too_many_codes' });
+      }
+      sentTo.set(phone, [...sent, now]);
+      try {
+        await sms.sendCode(phone, otp);
+      } catch (err) {
+        app.log.error(err, 'SMS was not sent');
+        return reply.code(502).send({ error: 'sms_failed' });
+      }
+    } else {
+      app.log.info(`[DEV OTP] ${phone} -> ${DEV_OTP}`);
+    }
+    pending.set(phone, { otp, expiresAt: Date.now() + OTP_TTL_MS, attempts: 0 });
     return { ok: true, phone, expires_in: OTP_TTL_MS / 1000 };
   });
 

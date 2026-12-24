@@ -11,7 +11,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
 
     <!-- Apps we need to see: WhatsApp for sharing bills, the dialler for Call buttons,
-         the voice that reads the help pages. -->
+         the voice that reads the pages, the window that writes what is said. -->
     <queries>
         <package android:name="com.whatsapp" />
         <intent>
@@ -20,6 +20,9 @@
         </intent>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
     </queries>
 

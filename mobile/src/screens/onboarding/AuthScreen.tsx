@@ -308,8 +308,8 @@ export function AuthScreen() {
                   <Swap
                     mode={mode}
                     progress={motion.mode.content}
-                    login={<VoiceHelpButton dark />}
-                    signup={<VoiceHelpButton blue />}
+                    login={<VoiceHelpButton dark page="login" />}
+                    signup={<VoiceHelpButton blue page="signup" />}
                   />
                 </Animated.View>
               </View>

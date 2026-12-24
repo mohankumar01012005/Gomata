@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import { AppText, Icon, Row, Stack, VoiceHelpButton } from '@/components';
+import { AppText, Icon, Row, Stack, listenNameOf, VoiceHelpButton } from '@/components';
 import { colors, spacing, touch } from '@/theme';
 
 /** Light page used by the first-run screens: title, one task, one big button. */
@@ -43,7 +43,7 @@ export function OnboardingPage({
         ) : (
           <View />
         )}
-        <VoiceHelpButton />
+        <VoiceHelpButton page={listenNameOf(testID)} />
       </Row>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Stack>

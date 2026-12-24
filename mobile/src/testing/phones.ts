@@ -118,6 +118,8 @@ export async function newPhone(session: Session, village = '') {
     farm: typeof import('@/api/farm');
     mandi: typeof import('@/api/mandi');
     post: typeof import('@/mandi/post');
+    reports: typeof import('@/reports/reports');
+    account: typeof import('@/api/auth');
   };
   jest.isolateModules(() => {
     m = {
@@ -129,6 +131,8 @@ export async function newPhone(session: Session, village = '') {
       farm: require('@/api/farm'),
       mandi: require('@/api/mandi'),
       post: require('@/mandi/post'),
+      reports: require('@/reports/reports'),
+      account: require('@/api/auth'),
     };
     require('@/api/client').api.defaults.adapter = adapter;
   });
@@ -141,6 +145,7 @@ export async function newPhone(session: Session, village = '') {
   return {
     ...m,
     sync: () => m.sync.syncNow(),
+    forgetFarm: (id: string) => m.sync.forgetFarm(id),
     save: (...changes: Change[]) => m.repo.commit(changes),
     waiting: () => m.repo.pendingCount(),
     animals: async () =>

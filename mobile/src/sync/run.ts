@@ -2,6 +2,7 @@ import { apiErrorCode } from '@/api/client';
 import { showToast } from '@/components/Toast';
 import i18n from '@/i18n';
 import { repository } from '@/repositories';
+import { sendReports } from '@/reports/reports';
 import { refreshTables } from '@/repositories/hooks';
 import { getAppState } from '@/store/appStore';
 import { useConnection } from '@/store/connection';
@@ -24,6 +25,7 @@ export async function runSync(): Promise<boolean> {
         message: i18n.t(movedTo.role === 'member' ? 'family.joined' : 'family.backOnOwn'),
       });
     }
+    void sendReports();
     return true;
   } catch (err) {
     if (apiErrorCode(err) === 'network') useConnection.setState({ online: false });

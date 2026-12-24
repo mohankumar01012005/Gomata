@@ -111,6 +111,13 @@ export function ProfileScreen() {
           />
         </>
       )}
+      <AppButton
+        testID="open-delete-account"
+        variant="text"
+        icon="account-remove-outline"
+        label={t('account.title')}
+        onPress={() => nav.navigate('DeleteAccount')}
+      />
     </Screen>
   );
 }

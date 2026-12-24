@@ -16,7 +16,7 @@ const run = (sql: string, params: SQLInputValue[] = []) => {
 const conn = {
   execute: async (sql: string, params?: SQLInputValue[]) => run(sql, params),
   executeRaw: async (sql: string, params?: SQLInputValue[]) => run(sql, params),
-  executeSync: () => {},
+  executeSync: (sql: string, params?: SQLInputValue[]) => run(sql, params),
   transaction: async (fn: (tx: unknown) => Promise<void>) => {
     testDb.exec('BEGIN');
     try {

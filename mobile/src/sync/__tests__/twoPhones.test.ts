@@ -289,3 +289,24 @@ it('keeps name and language right on two phones with the same login', async () =
   expect((await me()).language).toBe('te');
   expect(first.store.getState().language).not.toBe('te');
 });
+
+describe('deleting the account', () => {
+  it('needs the right password, then nothing is left on the server', async () => {
+    const session = await account('Leaving');
+    const phone = await newPhone(session, 'Rampur');
+    await phone.save(cow('Gauri'));
+    await phone.sync();
+    await expect(phone.account.deleteAccount('wrong-password')).rejects.toMatchObject({
+      response: { status: 403 },
+    });
+    await phone.account.deleteAccount('gaushala-2026');
+    await phone.sync().catch(() => {});
+    expect(await login()).toEqual({ error: 'invalid_credentials' });
+
+    await phone.forgetFarm(session.farm!.id);
+    phone.store.getState().forgetAccount();
+    expect(await phone.names()).toEqual([]);
+    expect(phone.store.getState()).toMatchObject({ token: null, farm: null, onboarded: false });
+    expect(phone.store.getState().profile.village).toBe('');
+  });
+});

@@ -7,6 +7,7 @@ import com.facebook.react.BaseReactPackage
 import com.facebook.react.bridge.NativeModule
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.module.model.ReactModuleInfo
 import com.facebook.react.module.model.ReactModuleInfoProvider
 import com.gomata.specs.NativeSpeechSpec
@@ -24,6 +25,7 @@ class SpeechModule(context: ReactApplicationContext) : NativeSpeechSpec(context)
   private var broken = false
   private var current: Request? = null
   private var count = 0
+  private val dictation by lazy { Dictation(context) }
 
   @Synchronized
   override fun speak(text: String, language: String, promise: Promise) {
@@ -49,8 +51,13 @@ class SpeechModule(context: ReactApplicationContext) : NativeSpeechSpec(context)
     finish(current?.id)
   }
 
+  override fun dictate(language: String, prompt: String, promise: Promise) {
+    UiThreadUtil.runOnUiThread { dictation.start(language, prompt, promise) }
+  }
+
   @Synchronized
   override fun invalidate() {
+    UiThreadUtil.runOnUiThread { dictation.close() }
     finish(current?.id)
     engine?.shutdown()
     engine = null

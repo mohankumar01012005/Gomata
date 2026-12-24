@@ -15,3 +15,7 @@ export function callPhone(phone: string): void {
     showToast({ message: i18n.t('common.callFailed'), tone: 'danger' }),
   );
 }
+
+export function openPage(url: string): void {
+  Linking.openURL(url).catch(() => showToast({ message: i18n.t('common.error'), tone: 'danger' }));
+}

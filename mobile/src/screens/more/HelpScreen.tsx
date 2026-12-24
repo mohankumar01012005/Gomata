@@ -1,8 +1,19 @@
 import { useTranslation } from 'react-i18next';
-import { AppText, Card, Divider, ListItem, Screen, SectionHeader, Stack } from '@/components';
+import {
+  AppText,
+  Card,
+  Divider,
+  ListItem,
+  Screen,
+  SectionHeader,
+  SegmentedToggle,
+  Stack,
+} from '@/components';
 import { config } from '@/config';
 import { useNav } from '@/navigation/useNav';
-import { callPhone, openWhatsApp } from '@/utils/contact';
+import { setShareUsage } from '@/reports/reports';
+import { useAppStore } from '@/store/appStore';
+import { callPhone, openPage, openWhatsApp } from '@/utils/contact';
 import { formatPhone } from '@/utils/phone';
 import appInfo from '../../../package.json';
 import { GUIDE_NAMES, GUIDES } from './guides';
@@ -10,6 +21,7 @@ import { GUIDE_NAMES, GUIDES } from './guides';
 export function HelpScreen() {
   const { t } = useTranslation();
   const nav = useNav();
+  const shareUsage = useAppStore(s => s.shareUsage);
   const phone: string = config.supportPhone;
   return (
     <Screen title={t('help.title')} testID="help-screen">
@@ -56,6 +68,24 @@ export function HelpScreen() {
         <AppText>{t('help.dataSaved')}</AppText>
         <AppText>{t('help.dataFamily')}</AppText>
         <AppText>{t('help.dataMandi')}</AppText>
+        <Divider />
+        <AppText variant="subheading">{t('help.shareTitle')}</AppText>
+        <AppText variant="caption">{t('help.shareText')}</AppText>
+        <SegmentedToggle
+          options={[
+            { value: 'on', label: t('notify.on') },
+            { value: 'off', label: t('notify.off') },
+          ]}
+          value={shareUsage ? 'on' : 'off'}
+          onChange={v => setShareUsage(v === 'on')}
+        />
+        <Divider />
+        <ListItem
+          testID="privacy"
+          icon="shield-lock-outline"
+          title={t('help.privacy')}
+          onPress={() => openPage(config.privacyUrl)}
+        />
       </Card>
     </Screen>
   );

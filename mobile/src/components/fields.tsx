@@ -8,6 +8,7 @@ import {
   type TextInputProps,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useDictation } from '@/speech/useSpeech';
 import { colors, fontSizes, MAX_FONT_SCALE, radius, spacing, touch } from '@/theme';
 import {
   addDays,
@@ -27,14 +28,13 @@ import { ChipGroup } from './chips';
 import { Icon, type IconName } from './Icon';
 import { Row, Stack } from './layout';
 import { FieldError } from './numbers';
-import { showToast } from './Toast';
 
 export interface FormFieldProps extends TextInputProps {
   ref?: Ref<TextInputInstance>;
   label: string;
   hint?: string;
   error?: string | null;
-  /** Show the voice-to-text button (placeholder for now). */
+  /** Show the button that writes what is said. Adds to what is already there. */
   voice?: boolean;
 }
 
@@ -50,6 +50,11 @@ export function FormField({
 }: FormFieldProps) {
   const fontFamily = useFontFamily();
   const { t } = useTranslation();
+  const dictate = useDictation();
+  const speak = async () => {
+    const words = await dictate(label);
+    if (words) rest.onChangeText?.([rest.value?.trim(), words].filter(Boolean).join(' '));
+  };
   return (
     <Stack gap="xs">
       <AppText variant="bold">{label}</AppText>
@@ -72,7 +77,8 @@ export function FormField({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('common.speak')}
-          onPress={() => showToast({ message: t('common.speakSoon') })}
+          testID={rest.testID && `${rest.testID}-speak`}
+          onPress={() => speak()}
           style={styles.voice}
         >
           <Icon name="microphone" size={24} color={colors.primaryPressed} />

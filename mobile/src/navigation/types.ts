@@ -65,6 +65,7 @@ export type AppStackParamList = {
   NotifySettings: undefined;
   Backup: undefined;
   Help: undefined;
+  DeleteAccount: undefined;
   Guide: { name: GuideName };
 };
 

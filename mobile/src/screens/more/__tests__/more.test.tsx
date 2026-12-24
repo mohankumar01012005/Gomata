@@ -287,14 +287,14 @@ describe('Help', () => {
     let end = () => {};
     mockSpeak.mockImplementation(() => new Promise<void>(r => (end = r)));
     await show(GuideScreen, { name: 'milk' });
-    await tap('guide-listen');
+    await tap('voice-help');
     expect(mockSpeak.mock.lastCall![0]).toMatch(/^How to add milk\.\nPress "Add milk"/);
     expect(mockSpeak.mock.lastCall![1]).toBe('en-IN');
     expect(page()).toContain('Stop');
-    await tap('guide-listen');
+    await tap('voice-help');
     expect(mockStop).toHaveBeenCalled();
     expect(page()).not.toContain('Stop');
-    await tap('voice-help'); // the button at the top does the same
+    await tap('voice-help');
     expect(page()).toContain('Stop');
     await act(async () => end());
     expect(page()).not.toContain('Stop');
@@ -304,18 +304,18 @@ describe('Help', () => {
     const listen = jest.spyOn(AppState, 'addEventListener');
     mockSpeak.mockImplementation(() => new Promise<void>(() => {}));
     await show(GuideScreen, { name: 'milk' });
-    await tap('guide-listen');
-    await act(async () => listen.mock.calls.at(-1)![1]('background'));
+    await tap('voice-help');
+    await act(async () => listen.mock.calls.forEach(c => c[1]('background')));
     expect(mockStop).toHaveBeenCalledTimes(1);
     expect(page()).not.toContain('Stop');
-    await tap('guide-listen');
+    await tap('voice-help');
     await close();
     expect(mockStop).toHaveBeenCalledTimes(2);
   });
   it('says how to get a voice when the phone has none', async () => {
     mockSpeak.mockRejectedValue(Object.assign(new Error(), { code: 'no_voice' }));
     await show(GuideScreen, { name: 'milk' });
-    await tap('guide-listen');
+    await tap('voice-help');
     expect(mockToast).toHaveBeenCalledWith({
       message: expect.stringContaining('no voice for this language'),
       tone: 'danger',

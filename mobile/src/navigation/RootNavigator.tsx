@@ -25,6 +25,7 @@ import { CreateListingScreen } from '@/screens/mandi/CreateListingScreen';
 import { ListingDetailScreen } from '@/screens/mandi/ListingDetailScreen';
 import { MyListingsScreen } from '@/screens/mandi/MyListingsScreen';
 import { BackupScreen } from '@/screens/more/BackupScreen';
+import { DeleteAccountScreen } from '@/screens/more/DeleteAccountScreen';
 import { FamilyScreen } from '@/screens/more/FamilyScreen';
 import { JoinFarmScreen } from '@/screens/more/JoinFarmScreen';
 import { GuideScreen } from '@/screens/more/GuideScreen';
@@ -109,6 +110,7 @@ export function RootNavigator() {
             <Stack.Screen name="Reminders" component={RemindersScreen} />
             <Stack.Screen name="NotifySettings" component={NotifySettingsScreen} />
             <Stack.Screen name="Backup" component={BackupScreen} />
+            <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} />
             <Stack.Screen name="Help" component={HelpScreen} />
             <Stack.Screen name="Guide" component={GuideScreen} />
           </Stack.Group>

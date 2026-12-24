@@ -27,6 +27,7 @@ import {
   uniqueIndex,
   uuid,
   type AnyPgColumn,
+  primaryKey,
 } from 'drizzle-orm/pg-core';
 
 // ---------- enums ----------
@@ -456,6 +457,27 @@ export const animalTransfers = pgTable('animal_transfers', {
   uniqueIndex('animal_transfers_listing_uq').on(t.listing_id),
   index('animal_transfers_to_idx').on(t.to_user_id, t.status),
 ]);
+
+/** How often a page was opened, per day and app version. No person and no farm. */
+export const appUsage = pgTable('app_usage', {
+  day: date('day', { mode: 'string' }).notNull(),
+  name: text('name').notNull(),
+  version: text('version').notNull(),
+  count: integer('count').notNull(),
+}, t => [primaryKey({ columns: [t.day, t.name, t.version] })]);
+
+/** Mistakes in the app, the same ones counted together. */
+export const appErrors = pgTable('app_errors', {
+  id: text('id').primaryKey(),
+  version: text('version').notNull(),
+  message: text('message').notNull(),
+  stack: text('stack').notNull(),
+  page: text('page').notNull(),
+  fatal: boolean('fatal').notNull(),
+  count: integer('count').notNull().default(1),
+  first_seen: timestamp('first_seen', { withTimezone: true }).notNull().defaultNow(),
+  last_seen: timestamp('last_seen', { withTimezone: true }).notNull().defaultNow(),
+});
 
 /**
  * Tables the mobile app syncs (push + pull). Order matters for push:

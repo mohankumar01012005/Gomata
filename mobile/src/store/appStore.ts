@@ -63,6 +63,8 @@ interface AppState {
   notify: NotifySettings;
   /** The farmer chose "Not now" on the Today screen. */
   notifyNoticeHidden: boolean;
+  /** Crashes and page counts may be sent to us (see src/reports). */
+  shareUsage: boolean;
 
   setLanguage: (language: LanguageCode) => void;
   setSession: (session: { token: string; user: SessionUser; farm: SessionFarm | null }) => void;
@@ -71,7 +73,10 @@ interface AppState {
   finishOnboarding: () => void;
   setNotify: (notify: Partial<NotifySettings>) => void;
   hideNotifyNotice: () => void;
+  setShareUsage: (on: boolean) => void;
   logout: () => void;
+  /** After deleting the account: nothing of it stays, only the language of the phone. */
+  forgetAccount: () => void;
 }
 
 export const useAppStore = create<AppState>()(
@@ -86,6 +91,7 @@ export const useAppStore = create<AppState>()(
       onboarded: false,
       notify: DEFAULT_NOTIFY,
       notifyNoticeHidden: false,
+      shareUsage: true,
 
       setLanguage: language => {
         void i18n.changeLanguage(language);
@@ -98,7 +104,18 @@ export const useAppStore = create<AppState>()(
       finishOnboarding: () => set({ onboarded: true }),
       setNotify: notify => set(s => ({ notify: { ...s.notify, ...notify } })),
       hideNotifyNotice: () => set({ notifyNoticeHidden: true }),
+      setShareUsage: shareUsage => set({ shareUsage }),
       logout: () => set({ token: null, user: null, farm: null, lastSyncAt: null }),
+      forgetAccount: () =>
+        set({
+          token: null,
+          user: null,
+          farm: null,
+          lastSyncAt: null,
+          profile: EMPTY_PROFILE,
+          onboarded: false,
+          notify: DEFAULT_NOTIFY,
+        }),
     }),
     {
       name: 'app-store',
@@ -124,6 +141,7 @@ export const useAppStore = create<AppState>()(
         onboarded: s.onboarded,
         notify: s.notify,
         notifyNoticeHidden: s.notifyNoticeHidden,
+        shareUsage: s.shareUsage,
       }),
       onRehydrateStorage: () => state => {
         if (state?.language) void i18n.changeLanguage(state.language);

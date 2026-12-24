@@ -11,6 +11,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { queryClient } from '@/api/queryClient';
 import { AppButton } from '@/components/AppButton';
 import { AppText } from '@/components/AppText';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { Logo, LOGO_SPLASH_SCALE } from '@/components/Logo';
 import { hideToast, ToastHost } from '@/components/Toast';
 import { initDb } from '@/db';
@@ -19,6 +20,7 @@ import i18n from '@/i18n';
 import { navigationRef } from '@/navigation/navigationRef';
 import { RootNavigator } from '@/navigation/RootNavigator';
 import { useAppStore } from '@/store/appStore';
+import { pageOpened } from '@/reports/reports';
 import { useNewDayRefresh } from '@/repositories/hooks';
 import { useConnectionWatcher } from '@/store/connection';
 import { colors, spacing } from '@/theme';
@@ -84,6 +86,8 @@ function onNavigate(state: NavigationState | undefined) {
   const next = state?.routes.length ?? 0;
   if (next > depth) hideToast();
   depth = next;
+  const page = navigationRef.getCurrentRoute()?.name;
+  if (page) void pageOpened(page);
 }
 
 export default function App() {
@@ -96,8 +100,15 @@ export default function App() {
       <StatusBar barStyle="dark-content" />
       {state.status === 'ready' ? (
         <QueryClientProvider client={queryClient}>
-          <NavigationContainer ref={navigationRef} theme={navTheme} onStateChange={onNavigate}>
-            <RootNavigator />
+          <NavigationContainer
+            ref={navigationRef}
+            theme={navTheme}
+            onReady={() => onNavigate(navigationRef.getRootState())}
+            onStateChange={onNavigate}
+          >
+            <ErrorBoundary>
+              <RootNavigator />
+            </ErrorBoundary>
           </NavigationContainer>
           <ToastHost />
         </QueryClientProvider>

@@ -15,6 +15,8 @@ export interface MediaStorage {
   get(key: string, range?: { start: number; end: number }): Promise<Readable>;
   /** Size in bytes, or null when there is no such file. */
   size(key: string): Promise<number | null>;
+  /** Deletes every file of a farm. */
+  removeFarm(farmId: string): Promise<void>;
 }
 
 /** A folder on the server itself. Fine for development; most cloud hosts wipe such a folder. */
@@ -40,6 +42,10 @@ export function diskStorage(root: string): MediaStorage {
     async size(key) {
       const info = await stat(path(key)).catch(() => null);
       return info?.isFile() ? info.size : null;
+    },
+    async removeFarm(farmId) {
+      if (!/^[0-9a-f-]{36}$/.test(farmId)) throw new Error('not a farm id');
+      await rm(path(farmId), { recursive: true, force: true });
     },
   };
 }
