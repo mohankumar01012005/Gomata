@@ -9,6 +9,7 @@ import { FeedPlanScreen } from '@/screens/dhaana/FeedPlanScreen';
 import { FeedPurchaseScreen } from '@/screens/dhaana/FeedPurchaseScreen';
 import { FeedTypesScreen } from '@/screens/dhaana/FeedTypesScreen';
 import { AnimalProfitScreen } from '@/screens/khata/AnimalProfitScreen';
+import { DairyCheckScreen } from '@/screens/khata/DairyCheckScreen';
 import { BillScreen } from '@/screens/khata/BillScreen';
 import { CustomerDetailScreen } from '@/screens/khata/CustomerDetailScreen';
 import { CustomerFormScreen } from '@/screens/khata/CustomerFormScreen';
@@ -79,6 +80,7 @@ export function RootNavigator() {
             <Stack.Screen name="Payment" component={PaymentScreen} />
             <Stack.Screen name="TransactionForm" component={TransactionFormScreen} />
             <Stack.Screen name="AnimalProfit" component={AnimalProfitScreen} />
+            <Stack.Screen name="DairyCheck" component={DairyCheckScreen} />
             <Stack.Screen name="UdhaarForm" component={UdhaarFormScreen} />
             <Stack.Screen name="UdhaarPerson" component={UdhaarPersonScreen} />
             <Stack.Screen name="ListingDetail" component={ListingDetailScreen} />

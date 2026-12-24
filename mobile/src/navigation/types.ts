@@ -42,6 +42,7 @@ export type AppStackParamList = {
   Payment: { customerId?: string } | undefined;
   TransactionForm: { id?: string; type?: 'income' | 'expense' } | undefined;
   AnimalProfit: undefined;
+  DairyCheck: undefined;
   UdhaarForm: { name?: string } | undefined;
   UdhaarPerson: { name: string };
   // Mandi

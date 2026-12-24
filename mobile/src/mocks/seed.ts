@@ -14,6 +14,7 @@ export const emptyData = (): Data => ({
   milk_deliveries: [],
   customer_payments: [],
   bills: [],
+  dairy_payments: [],
   transactions: [],
   udhaar: [],
   breeding_events: [],

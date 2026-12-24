@@ -6,6 +6,7 @@ import {
   AppText,
   Card,
   DarkWidget,
+  DatePickerField,
   EmptyState,
   Icon,
   listContent,
@@ -30,6 +31,7 @@ import {
 import { colors, radius, spacing, touch } from '@/theme';
 import { today } from '@/utils/date';
 import { litres } from '@/utils/format';
+import { deliveryId } from '@/utils/id';
 import { toNumber, toText } from '@/utils/numberInput';
 
 type State = 'todo' | 'done' | 'skipped';
@@ -50,7 +52,7 @@ export function DeliveriesScreen() {
     new Date().getHours() < 14 ? 'morning' : 'evening',
   );
   const [editing, setEditing] = useState<{ line: Line; value: string } | null>(null);
-  const date = today();
+  const [date, setDate] = useState(today());
 
   const lines = useMemo<Line[]>(
     () =>
@@ -81,6 +83,7 @@ export function DeliveriesScreen() {
           : delivery
           ? update('milk_deliveries', delivery.id, values)
           : insert('milk_deliveries', {
+              id: deliveryId(customer.id, date, session),
               customer_id: customer.id,
               date,
               session,
@@ -108,6 +111,7 @@ export function DeliveriesScreen() {
     commit(
       rest.map(l =>
         insert('milk_deliveries', {
+          id: deliveryId(l.customer.id, date, session),
           customer_id: l.customer.id,
           date,
           session,
@@ -127,6 +131,7 @@ export function DeliveriesScreen() {
       footer={
         rest.length > 1 ? (
           <AppButton
+            testID="give-all"
             icon="check-all"
             label={t('delivery.markAll', { n: rest.length })}
             onPress={giveAll}
@@ -140,6 +145,7 @@ export function DeliveriesScreen() {
         contentContainerStyle={listContent}
         ListHeaderComponent={
           <Stack gap="md">
+            <DatePickerField value={date} onChange={setDate} />
             <SegmentedToggle
               options={[
                 { value: 'morning', label: t('session.morning'), icon: 'weather-sunset-up' },

@@ -29,6 +29,12 @@ export const SQLITE_TABLES = [
   'health_events',
   'transactions',
   'udhaar',
+  'milk_customers',
+  'milk_deliveries',
+  'customer_payments',
+  'bills',
+  'dairy_payments',
+  'reminders',
 ] as const;
 export type SqliteTableName = (typeof SQLITE_TABLES)[number];
 
@@ -132,13 +138,19 @@ class SqliteRepository {
     return new Map(rows.map(r => [r.id, r]));
   }
 
-  /** Builds the SQL for each change; checks every update target exists before writing. */
+  /**
+   * Builds the SQL for each change; checks every update target exists before writing.
+   * An insert with an id that is already there (deliveries use one id per customer, day and
+   * session) replaces that row, also when it was deleted.
+   */
   private async plan(changes: Change[]) {
     const now = nowIso();
     const farmId = currentFarmId();
     const before = new Map<string, BaseRow>();
     for (const name of new Set(changes.map(c => c.table as SqliteTableName))) {
-      const ids = changes.flatMap(c => (c.kind === 'update' && c.table === name ? [c.id] : []));
+      const ids = changes.flatMap(c =>
+        c.table !== name ? [] : c.kind === 'update' ? [c.id] : c.row.id ? [c.row.id] : [],
+      );
       for (const [id, row] of await this.snapshot(name, ids)) before.set(`${name}:${id}`, row);
     }
 
@@ -148,7 +160,15 @@ class SqliteRepository {
       const table = tableOf(name);
       if (c.kind === 'insert') {
         const id = c.row.id ?? newId();
-        done.push({ table: name, id, before: null });
+        const existing = before.get(`${name}:${id}`);
+        done.push({ table: name, id, before: existing ?? null });
+        if (existing) {
+          return db
+            .update(table)
+            .set({ ...c.row, updated_at: now, deleted_at: null } as never)
+            .where(eq(table.id, id))
+            .toSQL();
+        }
         return db
           .insert(table)
           .values({

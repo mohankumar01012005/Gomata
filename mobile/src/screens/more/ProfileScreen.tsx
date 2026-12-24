@@ -13,6 +13,7 @@ import {
 import { useNav } from '@/navigation/useNav';
 import { useAppStore } from '@/store/appStore';
 import { normalizeIndianPhone } from '@/utils/phone';
+import { normalizeUpiId } from '@/utils/upi';
 
 export function ProfileScreen() {
   const { t } = useTranslation();
@@ -21,6 +22,8 @@ export function ProfileScreen() {
   const email = useAppStore(s => s.user?.email);
   const [phone, setPhone] = useState(profile.phone.replace(/^\+91/, ''));
   const badPhone = !!phone && !normalizeIndianPhone(phone);
+  const [upi, setUpi] = useState(profile.upiId ?? '');
+  const badUpi = !!upi.trim() && !normalizeUpiId(upi);
   const [form, setForm] = useState(profile);
   const set = (key: 'name' | 'farmName' | 'village' | 'district') => (value: string) =>
     setForm(f => ({ ...f, [key]: value }));
@@ -30,11 +33,16 @@ export function ProfileScreen() {
       testID="profile-screen"
       footer={
         <AppButton
+          testID="save-profile"
           icon="check"
           label={t('common.save')}
-          disabled={!form.name.trim() || !form.village.trim() || badPhone}
+          disabled={!form.name.trim() || !form.village.trim() || badPhone || badUpi}
           onPress={() => {
-            setProfile({ ...form, phone: normalizeIndianPhone(phone) ?? '' });
+            setProfile({
+              ...form,
+              phone: normalizeIndianPhone(phone) ?? '',
+              upiId: normalizeUpiId(upi) ?? '',
+            });
             showToast({
               message: t('common.saved'),
               tone: 'success',
@@ -60,6 +68,18 @@ export function ProfileScreen() {
         value={phone}
         onChange={setPhone}
         error={badPhone ? t('onboarding.phoneInvalid') : null}
+      />
+      <FormField
+        testID="upi-input"
+        label={t('profile.upi')}
+        hint={t('profile.upiHint')}
+        placeholder="name@bank"
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="email-address"
+        value={upi}
+        onChangeText={setUpi}
+        error={badUpi ? t('profile.upiInvalid') : null}
       />
       <SectionHeader title={t('profile.farm')} />
       <FormField

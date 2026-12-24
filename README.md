@@ -147,9 +147,8 @@ Screens read and write through `FarmRepository` (`src/repositories/types.ts`). T
 data to the on-device SQLite database one area at a time:
 
 - **Real** (saved in SQLite, synced to the server): animals, milk, breeding, health, income and expenses,
-  udhaar, feed (dhaana).
-- **Sample** (`src/mocks/mockRepository.ts`, kept on the phone, never sent): customers and bills,
-  reminders, Mandi, family members.
+  udhaar, feed (dhaana), milk customers, deliveries, payments, bills, dairy payment checks, reminders.
+- **Sample** (`src/mocks/mockRepository.ts`, kept on the phone, never sent): Mandi, family members.
 
 To move a table, add its missing fields (marked `NEW` in `types.ts`) to both database schemas, then list it in
 `SQLITE_TABLES` (`src/repositories/sqliteRepository.ts`). Money screens use `useMoneyRows`, which counts sample

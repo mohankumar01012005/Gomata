@@ -1,6 +1,6 @@
 import type * as schema from '@/db/schema';
 
-export type { AnimalStatus, MilkDestination, MilkSession, Species } from '@/db/schema';
+export type { AnimalStatus, MilkBuyer, MilkDestination, MilkSession, Species } from '@/db/schema';
 
 /** Columns every synced table has. */
 export interface BaseRow {
@@ -19,12 +19,11 @@ export type MilkEntry = typeof schema.milkEntries.$inferSelect;
 export type FeedType = typeof schema.feedTypes.$inferSelect;
 export type FeedPlan = typeof schema.feedPlans.$inferSelect;
 export type FeedTxn = typeof schema.feedStockTxns.$inferSelect;
-export type Customer = typeof schema.milkCustomers.$inferSelect & {
-  sessions: schema.MilkSession[]; // NEW
-  sort_order: number; // NEW: position in the delivery round
-};
+export type Customer = typeof schema.milkCustomers.$inferSelect;
 export type Delivery = typeof schema.milkDeliveries.$inferSelect;
 export type Bill = typeof schema.bills.$inferSelect;
+export type Payment = typeof schema.customerPayments.$inferSelect;
+export type DairyPayment = typeof schema.dairyPayments.$inferSelect;
 export type Transaction = typeof schema.transactions.$inferSelect;
 export type Udhaar = typeof schema.udhaar.$inferSelect;
 export type BreedingEvent = typeof schema.breedingEvents.$inferSelect;
@@ -40,9 +39,8 @@ export type ReminderType =
   | 'calving'
   | 'payment';
 export type Reminder = Omit<typeof schema.reminders.$inferSelect, 'type'> & {
+  /** ref_id is an animal, or a customer for `payment`. */
   type: ReminderType;
-  /** NEW: vaccine name and so on. ref_id is an animal, or a customer for `payment`. */
-  label: string | null;
 };
 
 export type Listing = typeof schema.listings.$inferSelect & {
@@ -66,12 +64,6 @@ export type Listing = typeof schema.listings.$inferSelect & {
 };
 
 // NEW tables
-export interface Payment extends BaseRow {
-  customer_id: string;
-  amount: number;
-  method: 'upi' | 'cash';
-  date: string;
-}
 export interface Chat extends BaseRow {
   listing_id: string;
   person_name: string;
@@ -99,6 +91,7 @@ export interface Tables {
   milk_deliveries: Delivery;
   customer_payments: Payment;
   bills: Bill;
+  dairy_payments: DairyPayment;
   transactions: Transaction;
   udhaar: Udhaar;
   breeding_events: BreedingEvent;

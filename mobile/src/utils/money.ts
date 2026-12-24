@@ -1,8 +1,10 @@
 import type {
+  Bill,
   Customer,
   Delivery,
   FeedTxn,
   HealthEvent,
+  MilkBuyer,
   MilkEntry,
   Payment,
   Transaction,
@@ -138,6 +140,8 @@ export interface BillSummary {
   paid: number;
   /** What the customer owes now. Negative means advance. */
   balance: number;
+  /** Rates used in the period. More than one when the price changed. */
+  rates: number[];
   days: { date: string; litres: number; amount: number; skipped: boolean }[];
 }
 
@@ -178,6 +182,7 @@ export function billFor(
     previous,
     paid,
     balance: previous + amount - paid,
+    rates: [...new Set(inPeriod.filter(d => !d.skipped).map(d => d.rate ?? rate))],
     days: [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date)),
   };
 }
@@ -192,6 +197,49 @@ export function customerDues(
   const month = monthOf(today);
   const bill = billFor(customer, deliveries, payments, monthStart(month), monthEnd(month));
   return { balance: bill.balance, overdue: Math.max(0, bill.previous - bill.paid) };
+}
+
+/** What a bill says about itself, worked out from the deliveries and payments. */
+export function billState(summary: BillSummary): Pick<Bill, 'total' | 'paid' | 'status'> {
+  const paise = (n: number) => Math.round(n * 100) / 100;
+  return {
+    total: paise(summary.amount),
+    paid: paise(summary.paid),
+    status: Math.round(summary.balance) <= 0 ? 'paid' : summary.paid > 0 ? 'partial' : 'sent',
+  };
+}
+
+/** Bills whose saved state no longer fits, for example after a payment. */
+export function outdatedBills(
+  customer: Customer,
+  bills: Bill[],
+  deliveries: Delivery[],
+  payments: Payment[],
+): { id: string; state: Pick<Bill, 'total' | 'paid' | 'status'> }[] {
+  return bills
+    .filter(b => b.customer_id === customer.id)
+    .flatMap(b => {
+      const state = billState(
+        billFor(customer, deliveries, payments, b.period_start, b.period_end),
+      );
+      const same = state.total === b.total && state.paid === b.paid && state.status === b.status;
+      return same ? [] : [{ id: b.id, state }];
+    });
+}
+
+// ---- Dairy payment check --------------------------------------------------------------
+
+/** What the dairy or collector should pay for the milk it took in a period. */
+export function milkSoldTo(buyer: MilkBuyer, milk: MilkEntry[], from: string, to: string) {
+  const rows = between(milk, from, to).filter(e => e.destination === buyer);
+  const sum = (list: MilkEntry[]) => list.reduce((n, e) => n + e.litres, 0);
+  return {
+    litres: sum(rows),
+    /** Litres written without a rate; these count at DEFAULT_MILK_RATE. */
+    litresNoRate: sum(rows.filter(e => e.rate === null)),
+    amount: rows.reduce((n, e) => n + e.litres * (e.rate ?? DEFAULT_MILK_RATE), 0),
+    days: new Set(rows.map(e => e.date)).size,
+  };
 }
 
 // ---- Udhaar ---------------------------------------------------------------------------

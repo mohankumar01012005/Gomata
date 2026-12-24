@@ -1,38 +1,13 @@
-/// <reference types="node" />
 /** Money, udhaar and feed against a real SQLite database (Node's own), built from our migrations. */
-import { readdirSync, readFileSync } from 'fs';
-import { join } from 'path';
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { migrations, testDb } from '@/testing/nodeSqlite';
 import { totals, buildLedger, udhaarByPerson } from '@/utils/money';
 import { stockOf } from '@/utils/feed';
 import { todayLocal } from '@/utils/id';
 import { insert, remove, update } from '../types';
 
-const mockDb = new DatabaseSync(':memory:');
 const mockSession = { farm: { id: 'farm-1' }, user: null };
 
-jest.mock('@op-engineering/op-sqlite', () => {
-  const run = (sql: string, params: SQLInputValue[] = []) => {
-    const rows = mockDb.prepare(sql).all(...params) as Record<string, unknown>[];
-    return { rows, rawRows: rows.map(r => Object.values(r)) };
-  };
-  const conn = {
-    execute: async (sql: string, params?: SQLInputValue[]) => run(sql, params),
-    executeRaw: async (sql: string, params?: SQLInputValue[]) => run(sql, params),
-    executeSync: () => {},
-    transaction: async (fn: (tx: unknown) => Promise<void>) => {
-      mockDb.exec('BEGIN');
-      try {
-        await fn(conn);
-        mockDb.exec('COMMIT');
-      } catch (err) {
-        mockDb.exec('ROLLBACK');
-        throw err;
-      }
-    },
-  };
-  return { open: () => conn };
-});
+jest.mock('@op-engineering/op-sqlite', () => require('@/testing/nodeSqlite').opSqlite);
 jest.mock('@/store/appStore', () => ({ getAppState: () => mockSession }));
 jest.mock('@/sync/syncService', () => ({ KEY_LAST_PUSHED: 'sync.last_pushed_at' }));
 
@@ -58,17 +33,10 @@ const loan = {
   note: 'For seeds',
 };
 
-beforeAll(() => {
-  const dir = join(__dirname, '../../db/migrations');
-  for (const f of readdirSync(dir)
-    .filter(n => n.endsWith('.sql'))
-    .sort()) {
-    mockDb.exec(readFileSync(join(dir, f), 'utf8'));
-  }
-});
+beforeAll(() => migrations().forEach(sql => testDb.exec(sql)));
 beforeEach(() => {
   mockSession.farm.id = 'farm-1';
-  mockDb.exec('DELETE FROM transactions; DELETE FROM udhaar; DELETE FROM milk_entries;');
+  testDb.exec('DELETE FROM transactions; DELETE FROM udhaar; DELETE FROM milk_entries;');
 });
 
 describe('feed in SQLite', () => {

@@ -8,6 +8,11 @@ const FEED_USE = '0f0c7a52-6d0b-4c58-9d0e-3f6f4f1b8a11';
 export const feedUseId = (feedId: string, date: string): string =>
   uuidv5(`${feedId}:${date}`, FEED_USE);
 
+const DELIVERY = '6b1f3c0e-52a7-4d8f-8a35-0c1d2e9b7f44';
+/** One row for a customer, day and session, so two phones never bill the same milk twice. */
+export const deliveryId = (customerId: string, date: string, session: string): string =>
+  uuidv5(`${customerId}:${date}:${session}`, DELIVERY);
+
 /** ISO-8601 timestamp used for created_at / updated_at / deleted_at. */
 export const nowIso = (): string => new Date().toISOString();
 

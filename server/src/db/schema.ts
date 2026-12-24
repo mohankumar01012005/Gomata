@@ -15,6 +15,8 @@ import {
   boolean,
   date,
   index,
+  integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -52,6 +54,8 @@ export const breedingTypeEnum = pgEnum('breeding_type', ['heat', 'ai', 'pd', 'ca
 export const healthTypeEnum = pgEnum('health_type', ['vaccination', 'deworming', 'treatment']);
 export const listingTypeEnum = pgEnum('listing_type', ['general', 'verified']);
 export const listingStatusEnum = pgEnum('listing_status', ['active', 'sold', 'removed']);
+export const paymentMethodEnum = pgEnum('payment_method', ['upi', 'cash']);
+export const milkBuyerEnum = pgEnum('milk_buyer', ['dairy', 'doodhiya']);
 export const mediaTypeEnum = pgEnum('media_type', ['photo', 'video']);
 
 // ---------- shared columns ----------
@@ -193,6 +197,8 @@ export const milkCustomers = pgTable('milk_customers', {
   default_litres: qty('default_litres'),
   rate: money('rate'),
   advance_balance: money('advance_balance').notNull().default('0'),
+  sessions: jsonb('sessions').$type<('morning' | 'evening')[]>().notNull().default(['morning']),
+  sort_order: integer('sort_order').notNull().default(0), // position in the delivery round
 }, t => [index('milk_customers_farm_updated_idx').on(t.farm_id, t.updated_at)]);
 
 export const milkDeliveries = pgTable('milk_deliveries', {
@@ -220,6 +226,27 @@ export const bills = pgTable('bills', {
   index('bills_farm_updated_idx').on(t.farm_id, t.updated_at),
   index('bills_customer_idx').on(t.customer_id),
 ]);
+
+export const customerPayments = pgTable('customer_payments', {
+  ...farmOwned(),
+  customer_id: uuid('customer_id').notNull().references(() => milkCustomers.id, { onDelete: 'cascade' }),
+  amount: money('amount').notNull(),
+  method: paymentMethodEnum('method').notNull().default('cash'),
+  date: date('date').notNull(),
+}, t => [
+  index('customer_payments_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('customer_payments_customer_idx').on(t.customer_id),
+]);
+
+/** What the dairy or milk collector paid for a period, next to what the milk diary says. */
+export const dairyPayments = pgTable('dairy_payments', {
+  ...farmOwned(),
+  buyer: milkBuyerEnum('buyer').notNull(),
+  period_start: date('period_start').notNull(),
+  period_end: date('period_end').notNull(),
+  expected: money('expected').notNull(),
+  received: money('received').notNull(),
+}, t => [index('dairy_payments_farm_updated_idx').on(t.farm_id, t.updated_at)]);
 
 // ---------- money ----------
 export const transactions = pgTable('transactions', {
@@ -282,6 +309,7 @@ export const reminders = pgTable('reminders', {
   ref_id: uuid('ref_id'), // id of the related row (health_event, breeding_event, bill...)
   due_date: date('due_date').notNull(),
   done: boolean('done').notNull().default(false),
+  label: text('label'), // vaccine name and so on
 }, t => [
   index('reminders_farm_updated_idx').on(t.farm_id, t.updated_at),
   index('reminders_farm_due_idx').on(t.farm_id, t.due_date).where(sql`${t.done} = false`),
@@ -325,7 +353,9 @@ export const syncTables = {
   feed_plans: feedPlans,
   feed_stock_txns: feedStockTxns,
   milk_deliveries: milkDeliveries,
+  customer_payments: customerPayments,
   bills,
+  dairy_payments: dairyPayments,
   transactions,
   udhaar,
   breeding_events: breedingEvents,

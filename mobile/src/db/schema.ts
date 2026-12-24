@@ -12,6 +12,7 @@ import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core
 export type Species = 'cow' | 'buffalo' | 'goat' | 'sheep';
 export type AnimalStatus = 'milking' | 'dry' | 'pregnant' | 'calf' | 'sold' | 'dead';
 export type MilkSession = 'morning' | 'evening';
+export type MilkBuyer = 'dairy' | 'doodhiya';
 export type MilkDestination = 'dairy' | 'doodhiya' | 'household' | 'home';
 
 /** id + farm_id + timestamps shared by every synced table. */
@@ -109,6 +110,11 @@ export const milkCustomers = sqliteTable(
     default_litres: real('default_litres'),
     rate: real('rate'),
     advance_balance: real('advance_balance').notNull().default(0),
+    sessions: text('sessions', { mode: 'json' })
+      .$type<MilkSession[]>()
+      .notNull()
+      .default(['morning']),
+    sort_order: integer('sort_order').notNull().default(0), // position in the delivery round
   },
   t => [index('milk_customers_farm_updated_idx').on(t.farm_id, t.updated_at)],
 );
@@ -145,6 +151,35 @@ export const bills = sqliteTable(
       .default('draft'),
   },
   t => [index('bills_farm_updated_idx').on(t.farm_id, t.updated_at)],
+);
+
+export const customerPayments = sqliteTable(
+  'customer_payments',
+  {
+    ...base(),
+    customer_id: text('customer_id').notNull(),
+    amount: real('amount').notNull(),
+    method: text('method').$type<'upi' | 'cash'>().notNull().default('cash'),
+    date: text('date').notNull(),
+  },
+  t => [
+    index('customer_payments_farm_updated_idx').on(t.farm_id, t.updated_at),
+    index('customer_payments_customer_idx').on(t.customer_id),
+  ],
+);
+
+/** What the dairy or milk collector paid for a period, next to what the milk diary says. */
+export const dairyPayments = sqliteTable(
+  'dairy_payments',
+  {
+    ...base(),
+    buyer: text('buyer').$type<MilkBuyer>().notNull(),
+    period_start: text('period_start').notNull(),
+    period_end: text('period_end').notNull(),
+    expected: real('expected').notNull(),
+    received: real('received').notNull(),
+  },
+  t => [index('dairy_payments_farm_updated_idx').on(t.farm_id, t.updated_at)],
 );
 
 export const transactions = sqliteTable(
@@ -218,6 +253,7 @@ export const reminders = sqliteTable(
     ref_id: text('ref_id'),
     due_date: text('due_date').notNull(),
     done: bool('done').notNull().default(false),
+    label: text('label'), // vaccine name and so on
   },
   t => [
     index('reminders_farm_updated_idx').on(t.farm_id, t.updated_at),
@@ -267,7 +303,9 @@ export const syncTables = {
   feed_plans: feedPlans,
   feed_stock_txns: feedStockTxns,
   milk_deliveries: milkDeliveries,
+  customer_payments: customerPayments,
   bills,
+  dairy_payments: dairyPayments,
   transactions,
   udhaar,
   breeding_events: breedingEvents,

@@ -22,3 +22,4 @@ export * from './StatusChip';
 export * from './SyncStatus';
 export * from './Toast';
 export * from './WaitFor';
+export * from './UpiQr';

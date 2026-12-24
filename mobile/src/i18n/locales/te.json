@@ -166,7 +166,10 @@
     "email": "Email",
     "emailHint": "You log in with this email",
     "phoneOptional": "Mobile number (optional)",
-    "phoneUse": "Shown on your milk bills and Mandi listings so people can call you"
+    "phoneUse": "Shown on your milk bills and Mandi listings so people can call you",
+    "upi": "UPI ID (optional)",
+    "upiHint": "Shown as a QR code on milk bills, so customers can pay you",
+    "upiInvalid": "A UPI ID looks like name@bank"
   },
   "sync": {
     "title": "Backup and sync",
@@ -184,7 +187,7 @@
   },
   "dev": {
     "title": "Sample data (development only)",
-    "text": "Animals, milk, money, udhaar, feed, breeding and health records are real: saved on this phone and synced to the server. Customers, reminders and Mandi still use sample data, which is left out of the money totals.",
+    "text": "Your farm records are real: saved on this phone and synced to the server. Mandi and family members still use sample data, which is left out of the money totals.",
     "load": "Load the sample farm",
     "clear": "Clear everything (see empty screens)"
   },
@@ -420,7 +423,7 @@
     "money": "Money",
     "udhaar": "Udhaar",
     "toCollect": "To collect",
-    "todayDelivery": "Today's delivery",
+    "todayDelivery": "Milk delivery",
     "addCustomer": "Add milk customer",
     "addCustomerShort": "Add customer",
     "editCustomer": "Edit customer",
@@ -449,17 +452,20 @@
     "ratePerLitre": "Rate per litre",
     "deleteCustomer": "Delete customer",
     "askDelete": "Delete {{name}}?",
-    "deleteText": "The customer is removed from your list and deliveries."
+    "deleteText": "The customer is removed from your list and deliveries.",
+    "remind": "Remind on WhatsApp",
+    "remindText": "Namaste {{name}}, your milk payment of {{amount}} is due. Thank you.",
+    "remindFailed": "Could not open WhatsApp."
   },
   "delivery": {
     "done": "Done",
     "givenTotal": "Milk given",
     "given": "{{name}}: {{litres}} given",
-    "skippedFor": "No milk for {{name}} today",
-    "noMilk": "No milk today",
+    "skippedFor": "No milk for {{name}}",
+    "noMilk": "No milk",
     "markGiven": "Milk given",
     "givenShort": "Given",
-    "howMuch": "How many litres today?",
+    "howMuch": "How many litres?",
     "markAll": "Mark all {{n}} as given",
     "allGiven": "{{n}} customers marked as given",
     "empty": "No customers for this time"
@@ -480,12 +486,13 @@
     "totalFor": "Total for {{litres}}",
     "oldDues": "Old dues",
     "toPay": "To pay",
-    "qrSoon": "UPI QR code will come here. For now, pay by cash or to the mobile number above.",
     "share": "WhatsApp",
     "shareFailed": "Could not share the bill. Please try again.",
     "markPaid": "Mark paid",
     "isPaid": "Paid",
-    "howPaid": "How was {{amount}} paid?"
+    "howPaid": "How was {{amount}} paid?",
+    "scan": "Scan with any UPI app to pay {{amount}}",
+    "addUpi": "Add your UPI ID to show a QR code"
   },
   "payment": {
     "title": "Customer payment",
@@ -494,7 +501,9 @@
     "full": "Full amount: {{amount}}",
     "cash": "Cash",
     "upi": "UPI",
-    "saved": "{{amount}} from {{name}} saved"
+    "saved": "{{amount}} from {{name}} saved",
+    "asAdvance": "{{amount}} will be kept as advance",
+    "askDelete": "Delete this payment of {{amount}}?"
   },
   "money": {
     "income": "Income",
@@ -787,5 +796,22 @@
     "kg": "kg",
     "litre": "litres",
     "bundle": "bundles"
+  },
+  "dairy": {
+    "title": "Dairy payment check",
+    "milk": "Milk given",
+    "shouldPay": "Should pay",
+    "received": "How much did they pay?",
+    "nothing": "No milk written for these days",
+    "noRate": "{{litres}} has no rate. It is counted at {{rate}} a litre.",
+    "upToDate": "Checked up to today",
+    "overlap": "You already checked some of these days",
+    "less": "{{amount}} less than it should be",
+    "more": "{{amount}} more than expected",
+    "match": "Paid correctly",
+    "gotOf": "Got {{received}} of {{expected}}",
+    "past": "Past checks",
+    "saved": "Payment check saved",
+    "askDelete": "Delete this check?"
   }
 }

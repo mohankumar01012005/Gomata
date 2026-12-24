@@ -105,6 +105,13 @@ export function MoneyTab() {
               label={t('money.perAnimal')}
               onPress={() => nav.navigate('AnimalProfit')}
             />
+            <AppButton
+              testID="open-dairy-check"
+              variant="secondary"
+              icon="scale-balance"
+              label={t('dairy.title')}
+              onPress={() => nav.navigate('DairyCheck')}
+            />
             <SectionHeader title={t('money.where')} />
             <Card>
               <SegmentedToggle

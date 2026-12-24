@@ -12,22 +12,24 @@ import {
   DatePickerField,
   Divider,
   EmptyState,
-  Icon,
   Row,
   Screen,
   showToast,
   Stack,
+  UpiQr,
   WaitFor,
 } from '@/components';
 import type { AppStackParamList } from '@/navigation/types';
+import { useNav } from '@/navigation/useNav';
 import { useCommit, useRows } from '@/repositories/hooks';
-import { insert, update, type Bill, type Change, type Customer } from '@/repositories/types';
+import { insert, update, type Change, type Customer, type Payment } from '@/repositories/types';
 import { useAppStore } from '@/store/appStore';
 import { colors, radius, spacing } from '@/theme';
 import { addDays, addMonths, formatDate, monthEnd, monthOf, monthStart, today } from '@/utils/date';
 import { inr, inrRate, litres } from '@/utils/format';
-import { billFor } from '@/utils/money';
+import { billFor, billState, outdatedBills } from '@/utils/money';
 import { formatPhone } from '@/utils/phone';
+import { upiLink } from '@/utils/upi';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'Bill'>;
 type Period = 'this' | 'last' | 'custom';
@@ -66,6 +68,7 @@ export function BillScreen({ navigation, route }: Props) {
 
 function BillPage({ customer }: { customer: Customer }) {
   const { t } = useTranslation();
+  const nav = useNav();
   const commit = useCommit();
   const profile = useAppStore(s => s.profile);
   const deliveries = useRows('milk_deliveries').rows;
@@ -93,14 +96,21 @@ function BillPage({ customer }: { customer: Customer }) {
   );
   const owes = Math.round(bill.balance);
 
-  const billChange = (status: Bill['status'], paid: number): Change => {
-    const old = bills.find(
-      b => b.customer_id === customer.id && b.period_start === from && b.period_end === to,
-    );
-    const row = { total: bill.amount, paid, status };
+  // This month is still running: keep one bill for the whole month, not a new one each day.
+  const periodEnd = period === 'this' ? monthEnd(month) : to;
+  const old = bills.find(
+    b => b.customer_id === customer.id && b.period_start === from && b.period_end === periodEnd,
+  );
+  const saveBill = (paidRows: Payment[]): Change => {
+    const row = billState(billFor(customer, deliveries, paidRows, from, periodEnd));
     return old
       ? update('bills', old.id, row)
-      : insert('bills', { customer_id: customer.id, period_start: from, period_end: to, ...row });
+      : insert('bills', {
+          customer_id: customer.id,
+          period_start: from,
+          period_end: periodEnd,
+          ...row,
+        });
   };
   const paymentReminders = reminders.filter(
     r => r.type === 'payment' && r.ref_id === customer.id && !r.done,
@@ -117,7 +127,7 @@ function BillPage({ customer }: { customer: Customer }) {
       if (isInstalled) await Share.shareSingle({ ...file, ...toNumber, social: Social.Whatsapp });
       else await Share.open(file); // no WhatsApp: show every other way to share
       await commit([
-        billChange(owes > 0 ? 'sent' : 'paid', bill.paid),
+        saveBill(payments),
         ...(owes > 0 && !paymentReminders.length
           ? [
               insert('reminders', {
@@ -140,10 +150,16 @@ function BillPage({ customer }: { customer: Customer }) {
 
   const markPaid = (method: 'cash' | 'upi') => {
     setPaying(false);
+    const row = { customer_id: customer.id, amount: owes, method, date: now };
+    const after = [...payments, row as Payment];
+    const others = bills.filter(b => b.id !== old?.id);
     void commit(
       [
-        insert('customer_payments', { customer_id: customer.id, amount: owes, method, date: now }),
-        billChange('paid', bill.paid + owes),
+        insert('customer_payments', row),
+        saveBill(after),
+        ...outdatedBills(customer, others, deliveries, after).map(b =>
+          update('bills', b.id, b.state),
+        ),
         ...paymentReminders.map(r => update('reminders', r.id, { done: true })),
       ],
       t('payment.saved', { name: customer.name, amount: inr(owes) }),
@@ -158,6 +174,7 @@ function BillPage({ customer }: { customer: Customer }) {
         <Row wrap>
           <AppButton
             flex
+            testID="share-bill"
             icon="whatsapp"
             label={t('bill.share')}
             loading={sharing}
@@ -222,7 +239,11 @@ function BillPage({ customer }: { customer: Customer }) {
           <AppText variant="subheading">{customer.name}</AppText>
           <AppText variant="caption">
             {t('bill.period', { from: formatDate(from), to: formatDate(to) })} ·{' '}
-            {t('bill.rate', { rate: inrRate(customer.rate ?? 0) })}
+            {t('bill.rate', {
+              rate: (bill.rates.length ? bill.rates : [customer.rate ?? 0])
+                .map(inrRate)
+                .join(' / '),
+            })}
           </AppText>
         </Stack>
         <Row style={styles.tableHead}>
@@ -277,17 +298,34 @@ function BillPage({ customer }: { customer: Customer }) {
             {inr(Math.abs(owes))}
           </AppText>
         </Row>
-        {owes > 0 ? (
+        {owes > 0 && profile.upiId ? (
           <Row gap="md">
-            <View style={styles.qr}>
-              <Icon name="qrcode" size={64} color={colors.borderStrong} />
-            </View>
-            <AppText variant="caption" style={styles.flex}>
-              {t('bill.qrSoon')}
-            </AppText>
+            <UpiQr
+              size={150}
+              label={t('bill.scan', { amount: inr(owes) })}
+              link={upiLink({
+                upiId: profile.upiId,
+                name: profile.name || profile.farmName,
+                amount: owes,
+                note: t('bill.heading'),
+              })}
+            />
+            <Stack flex gap="xs">
+              <AppText variant="bold">{t('bill.scan', { amount: inr(owes) })}</AppText>
+              <AppText variant="caption">{profile.upiId}</AppText>
+            </Stack>
           </Row>
         ) : null}
       </View>
+      {owes > 0 && !profile.upiId ? (
+        <AppButton
+          testID="add-upi"
+          variant="text"
+          icon="qrcode"
+          label={t('bill.addUpi')}
+          onPress={() => nav.navigate('Profile')}
+        />
+      ) : null}
 
       <BottomSheet
         visible={paying}
@@ -333,12 +371,4 @@ const styles = StyleSheet.create({
   line: { marginVertical: -spacing.xs },
   cell: { width: 92, textAlign: 'right' },
   balance: { padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.dark },
-  qr: {
-    width: 88,
-    height: 88,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
 });

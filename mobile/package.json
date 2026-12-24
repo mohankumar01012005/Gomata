@@ -26,6 +26,7 @@
     "axios": "^1.22.0",
     "drizzle-orm": "^0.45.4",
     "i18next": "^27.2.16",
+    "qrcode-generator": "^2.0.4",
     "react": "19.3.1",
     "react-i18next": "^18.0.4",
     "react-native": "0.89.1",

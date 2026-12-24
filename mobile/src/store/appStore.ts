@@ -25,6 +25,8 @@ export interface Profile {
   district: string;
   /** Contact number shown on bills and Mandi listings (optional). */
   phone: string;
+  /** For the QR code on milk bills. */
+  upiId?: string;
   /** User the profile belongs to, so another login starts its own setup. */
   userId: string;
 }
