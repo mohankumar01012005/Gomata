@@ -26,10 +26,7 @@ export type Customer = typeof schema.milkCustomers.$inferSelect & {
 export type Delivery = typeof schema.milkDeliveries.$inferSelect;
 export type Bill = typeof schema.bills.$inferSelect;
 export type Transaction = typeof schema.transactions.$inferSelect;
-export type Udhaar = typeof schema.udhaar.$inferSelect & {
-  date: string; // NEW
-  note: string | null; // NEW
-};
+export type Udhaar = typeof schema.udhaar.$inferSelect;
 export type BreedingEvent = typeof schema.breedingEvents.$inferSelect;
 export type BreedingType = BreedingEvent['type'];
 export type HealthEvent = typeof schema.healthEvents.$inferSelect;

@@ -242,6 +242,8 @@ export const udhaar = pgTable('udhaar', {
   direction: udhaarDirectionEnum('direction').notNull(),
   amount: money('amount').notNull(),
   settled: boolean('settled').notNull().default(false),
+  date: date('date').notNull().defaultNow(),
+  note: text('note'),
 }, t => [index('udhaar_farm_updated_idx').on(t.farm_id, t.updated_at)]);
 
 // ---------- breeding & health ----------

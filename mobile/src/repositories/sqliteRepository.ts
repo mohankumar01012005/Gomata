@@ -23,6 +23,8 @@ export const SQLITE_TABLES = [
   'milk_entries',
   'breeding_events',
   'health_events',
+  'transactions',
+  'udhaar',
 ] as const;
 export type SqliteTableName = (typeof SQLITE_TABLES)[number];
 

@@ -3,16 +3,29 @@ import { useTranslation } from 'react-i18next';
 import { formatPhone } from '@/utils/phone';
 import { buildLedger, type LedgerItem } from '@/utils/money';
 import { useRows } from './hooks';
-import type { Animal, Reminder } from './types';
+import { isSqliteTable } from './sqliteRepository';
+import type { Animal, Reminder, TableName, Tables } from './types';
 
-/** All money for a period, from every part of the app. */
+const NONE: never[] = [];
+
+/**
+ * Rows for adding up money. Areas that still show sample data (see SQLITE_TABLES) count as
+ * empty, so made-up rupees never get into the farmer's totals. They start to count by
+ * themselves once their table moves to SQLite.
+ */
+export function useMoneyRows<K extends TableName>(table: K) {
+  const { rows, query } = useRows(table);
+  return { rows: isSqliteTable(table) ? rows : (NONE as Tables[K][]), query };
+}
+
+/** All money for a period, from every part of the app that holds real data. */
 export function useLedger() {
-  const tx = useRows('transactions');
-  const milk = useRows('milk_entries');
-  const customers = useRows('milk_customers');
-  const deliveries = useRows('milk_deliveries');
-  const feed = useRows('feed_stock_txns');
-  const health = useRows('health_events');
+  const tx = useMoneyRows('transactions');
+  const milk = useMoneyRows('milk_entries');
+  const customers = useMoneyRows('milk_customers');
+  const deliveries = useMoneyRows('milk_deliveries');
+  const feed = useMoneyRows('feed_stock_txns');
+  const health = useMoneyRows('health_events');
   const ledger = (from: string, to: string): LedgerItem[] =>
     buildLedger(
       {

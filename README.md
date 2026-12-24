@@ -141,14 +141,18 @@ npm run android              # terminal 2: build + install on the running emulat
 | `npm run db:generate` | Create a new on-device SQLite migration from `src/db/schema.ts` |
 | `npm run android:clean` | `gradlew clean` (do this after adding native libraries) |
 
-### Sample data (Phase 1 UI)
+### Real and sample data
 
-Screens read and write through `FarmRepository` (`src/repositories/types.ts`). Today it is backed by
-`src/mocks/mockRepository.ts`: a sample farm kept in memory, with a copy in the local `kv` table so entries
-survive a restart. **Nothing is sent to the server yet**, and "Sync now" only simulates a sync.
+Screens read and write through `FarmRepository` (`src/repositories/types.ts`). Tables are moving from sample
+data to the on-device SQLite database one area at a time:
 
-To move to op-sqlite, implement the same four methods (`list`, `commit`, `pendingCount`, `sync`) and change
-`src/repositories/index.ts`. Fields marked `NEW` in `types.ts` must first be added to both database schemas.
+- **Real** (saved in SQLite, synced to the server): animals, milk, breeding, health, income and expenses, udhaar.
+- **Sample** (`src/mocks/mockRepository.ts`, kept on the phone, never sent): customers and bills, feed,
+  reminders, Mandi, family members.
+
+To move a table, add its missing fields (marked `NEW` in `types.ts`) to both database schemas, then list it in
+`SQLITE_TABLES` (`src/repositories/sqliteRepository.ts`). Money screens use `useMoneyRows`, which counts sample
+tables as empty, so sample rupees never reach the farmer's totals.
 **More → Backup and sync** has development buttons to load the sample farm or clear it (to see empty screens).
 
 ### Mobile stack

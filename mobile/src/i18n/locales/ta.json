@@ -184,7 +184,7 @@
   },
   "dev": {
     "title": "Sample data (development only)",
-    "text": "Animals, milk, breeding and health records are real: saved on this phone and synced to the server. Customers, money, feed and Mandi still use sample data kept on this phone.",
+    "text": "Animals, milk, money, udhaar, breeding and health records are real: saved on this phone and synced to the server. Customers, feed and Mandi still use sample data, which is left out of the money totals.",
     "load": "Load the sample farm",
     "clear": "Clear everything (see empty screens)"
   },

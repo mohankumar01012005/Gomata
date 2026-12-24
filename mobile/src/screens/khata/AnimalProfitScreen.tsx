@@ -15,7 +15,7 @@ import {
   Tag,
 } from '@/components';
 import { useNav } from '@/navigation/useNav';
-import { useAnimalName } from '@/repositories/farm';
+import { useAnimalName, useMoneyRows } from '@/repositories/farm';
 import { useRows } from '@/repositories/hooks';
 import { animalMoney, isActive } from '@/utils/animals';
 import { monthOf, today } from '@/utils/date';
@@ -31,8 +31,8 @@ export function AnimalProfitScreen() {
   const milk = useRows('milk_entries');
   const health = useRows('health_events');
   const tx = useRows('transactions');
-  const feedTypes = useRows('feed_types');
-  const feedPlans = useRows('feed_plans');
+  const feedTypes = useMoneyRows('feed_types');
+  const feedPlans = useMoneyRows('feed_plans');
   const [month, setMonth] = useState(monthOf(today()));
 
   const list = useMemo(() => {

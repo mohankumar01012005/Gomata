@@ -173,6 +173,9 @@ export const udhaar = sqliteTable(
     direction: text('direction').$type<'given' | 'taken'>().notNull(),
     amount: real('amount').notNull(),
     settled: bool('settled').notNull().default(false),
+    // SQLite needs a fixed default to add a NOT NULL column. Every row sets its own date.
+    date: text('date').notNull().default('1970-01-01'),
+    note: text('note'),
   },
   t => [index('udhaar_farm_updated_idx').on(t.farm_id, t.updated_at)],
 );

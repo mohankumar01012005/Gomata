@@ -8,6 +8,13 @@
       "when": 1797852022847,
       "tag": "0000_safe_micromax",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798076778801,
+      "tag": "0001_udhaar_date_note",
+      "breakpoints": true
     }
   ]
 }

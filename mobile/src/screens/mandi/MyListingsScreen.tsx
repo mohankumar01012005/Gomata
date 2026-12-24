@@ -36,16 +36,16 @@ export function MyListingsScreen() {
     const changes: Change[] = [update('listings', listing.id, { status: to })];
     // Sold here means sold on the farm and in the money list too.
     if (to === 'sold') {
-      if (animals.some(a => a.id === listing.animal_id)) {
-        changes.push(update('animals', listing.animal_id as string, { status: 'sold' }));
-      }
+      // A listing can point at an animal that is not on this farm (sample data).
+      const animal = animals.find(a => a.id === listing.animal_id);
+      if (animal) changes.push(update('animals', animal.id, { status: 'sold' }));
       changes.push(
         insert('transactions', {
           type: 'income',
           category: 'animal_sale',
           amount: listing.price,
           date: today(),
-          animal_id: listing.animal_id,
+          animal_id: animal?.id ?? null,
           note: null,
         }),
       );

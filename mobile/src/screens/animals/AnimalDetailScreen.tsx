@@ -28,7 +28,7 @@ import {
 } from '@/components';
 import type { AppStackParamList } from '@/navigation/types';
 import { useNav } from '@/navigation/useNav';
-import { useAnimalName } from '@/repositories/farm';
+import { useAnimalName, useMoneyRows } from '@/repositories/farm';
 import { useCommit, useRows } from '@/repositories/hooks';
 import { insert, remove, update, type Animal, type Change } from '@/repositories/types';
 import { EligibilityCard } from '@/screens/mandi/EligibilityCard';
@@ -516,8 +516,8 @@ function MoneyTab({ animal }: { animal: Animal }) {
   const milk = useRows('milk_entries').rows;
   const health = useRows('health_events').rows;
   const transactions = useRows('transactions').rows;
-  const feedTypes = useRows('feed_types').rows;
-  const feedPlans = useRows('feed_plans').rows;
+  const feedTypes = useMoneyRows('feed_types').rows;
+  const feedPlans = useMoneyRows('feed_plans').rows;
   const now = today();
   const { from, to } = monthRange(monthOf(now), now);
   const m = animalMoney(animal, from, to, {
