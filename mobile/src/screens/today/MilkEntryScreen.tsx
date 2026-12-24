@@ -1,3 +1,4 @@
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { memo, useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +21,7 @@ import {
   WaitFor,
   type IconName,
 } from '@/components';
+import type { AppStackParamList } from '@/navigation/types';
 import { useNav } from '@/navigation/useNav';
 import { useAnimalName } from '@/repositories/farm';
 import { useCommit, useRows } from '@/repositories/hooks';
@@ -50,12 +52,14 @@ const CAN = 'can';
 type Mode = 'animal' | 'can';
 type Values = Record<string, string>;
 
-export function MilkEntryScreen() {
+type Props = NativeStackScreenProps<AppStackParamList, 'MilkEntry'>;
+
+export function MilkEntryScreen({ route }: Props) {
   const { t } = useTranslation();
   const entries = useRows('milk_entries');
   const animals = useRows('animals');
   const [session, setSession] = useState<MilkSession>(
-    new Date().getHours() < 14 ? 'morning' : 'evening',
+    route.params?.session ?? (new Date().getHours() < 14 ? 'morning' : 'evening'),
   );
   const [date, setDate] = useState(today());
   /** Litres typed before the user changed the session or day, so they are not lost. */

@@ -1,5 +1,5 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
-import type { BreedingType, HealthType } from '@/repositories/types';
+import type { BreedingType, HealthType, MilkSession } from '@/repositories/types';
 
 export type OnboardingStackParamList = {
   Language: undefined;
@@ -22,7 +22,7 @@ export type MainTabParamList = {
 export type AppStackParamList = {
   Tabs: NavigatorScreenParams<MainTabParamList> | undefined;
   // Milk
-  MilkEntry: undefined;
+  MilkEntry: { session?: MilkSession } | undefined;
   MilkHistory: undefined;
   // Animals
   AnimalForm: { id?: string } | undefined;
@@ -58,6 +58,7 @@ export type AppStackParamList = {
   Family: undefined;
   LanguageSettings: undefined;
   Reminders: undefined;
+  NotifySettings: undefined;
   Backup: undefined;
   Help: undefined;
 };

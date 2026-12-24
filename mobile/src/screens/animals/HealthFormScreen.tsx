@@ -16,7 +16,7 @@ import { useAnimalName } from '@/repositories/farm';
 import { useCommit, useRows } from '@/repositories/hooks';
 import type { HealthType } from '@/repositories/types';
 import { addDays, today } from '@/utils/date';
-import { addHealth, nextDose, vaccinesFor } from '@/utils/health';
+import { addHealth, nextDose, VACCINES, vaccinesFor } from '@/utils/health';
 import { toNumber } from '@/utils/numberInput';
 import { HEALTH_ICONS, HEALTH_NAMES } from './options';
 
@@ -24,6 +24,8 @@ type Props = NativeStackScreenProps<AppStackParamList, 'HealthForm'>;
 const TYPES: HealthType[] = ['vaccination', 'deworming', 'treatment'];
 const NEXT = { m3: 91, m6: 182, y1: 365 } as const;
 type NextChoice = keyof typeof NEXT;
+const knownName = (type: HealthType, name: string) =>
+  type === 'vaccination' ? VACCINES.some(v => v.name === name) : HEALTH_NAMES[type].includes(name);
 
 export function HealthFormScreen({ navigation, route }: Props) {
   const { t } = useTranslation();
@@ -34,7 +36,11 @@ export function HealthFormScreen({ navigation, route }: Props) {
   const animalName = useAnimalName();
   const [type, setType] = useState<HealthType>(route.params.type ?? 'vaccination');
   const [name, setName] = useState(route.params.name ?? '');
-  const [other, setOther] = useState(false);
+  const [other, setOther] = useState(() => {
+    const { name: given, type: kind } = route.params;
+    // A name the farmer typed last time has no chip of its own.
+    return !!given && !!kind && !knownName(kind, given);
+  });
   const [date, setDate] = useState(today());
   /** undefined: not chosen by the farmer, so the usual date for this vaccine is used. */
   const [chosenDue, setDue] = useState<string | null | undefined>(undefined);

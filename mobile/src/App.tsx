@@ -15,6 +15,7 @@ import { Logo, LOGO_SPLASH_SCALE } from '@/components/Logo';
 import { hideToast, ToastHost } from '@/components/Toast';
 import { initDb } from '@/db';
 import i18n from '@/i18n';
+import { navigationRef } from '@/navigation/navigationRef';
 import { RootNavigator } from '@/navigation/RootNavigator';
 import { useAppStore } from '@/store/appStore';
 import { useNewDayRefresh } from '@/repositories/hooks';
@@ -94,7 +95,7 @@ export default function App() {
       <StatusBar barStyle="dark-content" />
       {state.status === 'ready' ? (
         <QueryClientProvider client={queryClient}>
-          <NavigationContainer theme={navTheme} onStateChange={onNavigate}>
+          <NavigationContainer ref={navigationRef} theme={navTheme} onStateChange={onNavigate}>
             <RootNavigator />
           </NavigationContainer>
           <ToastHost />

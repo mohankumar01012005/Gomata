@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import i18n, { type LanguageCode } from '@/i18n';
+import { DEFAULT_NOTIFY, type NotifySettings } from '@/utils/tasks';
 import { kvStorage } from './kvStorage';
 
 export interface SessionUser {
@@ -51,12 +52,17 @@ interface AppState {
   profile: Profile;
   /** First-run setup (name, farm, animal count) is finished. */
   onboarded: boolean;
+  notify: NotifySettings;
+  /** The farmer chose "Not now" on the Today screen. */
+  notifyNoticeHidden: boolean;
 
   setLanguage: (language: LanguageCode) => void;
   setSession: (session: { token: string; user: SessionUser; farm: SessionFarm | null }) => void;
   setLastSyncAt: (iso: string) => void;
   setProfile: (profile: Partial<Profile>) => void;
   finishOnboarding: () => void;
+  setNotify: (notify: Partial<NotifySettings>) => void;
+  hideNotifyNotice: () => void;
   logout: () => void;
 }
 
@@ -70,6 +76,8 @@ export const useAppStore = create<AppState>()(
       lastSyncAt: null,
       profile: EMPTY_PROFILE,
       onboarded: false,
+      notify: DEFAULT_NOTIFY,
+      notifyNoticeHidden: false,
 
       setLanguage: language => {
         void i18n.changeLanguage(language);
@@ -95,6 +103,8 @@ export const useAppStore = create<AppState>()(
       setLastSyncAt: lastSyncAt => set({ lastSyncAt }),
       setProfile: profile => set(s => ({ profile: { ...s.profile, ...profile } })),
       finishOnboarding: () => set({ onboarded: true }),
+      setNotify: notify => set(s => ({ notify: { ...s.notify, ...notify } })),
+      hideNotifyNotice: () => set({ notifyNoticeHidden: true }),
       logout: () => set({ token: null, user: null, farm: null, lastSyncAt: null }),
     }),
     {
@@ -119,6 +129,8 @@ export const useAppStore = create<AppState>()(
         lastSyncAt: s.lastSyncAt,
         profile: s.profile,
         onboarded: s.onboarded,
+        notify: s.notify,
+        notifyNoticeHidden: s.notifyNoticeHidden,
       }),
       onRehydrateStorage: () => state => {
         if (state?.language) void i18n.changeLanguage(state.language);

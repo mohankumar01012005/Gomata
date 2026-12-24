@@ -37,6 +37,8 @@ import { FarmSetupScreen } from '@/screens/onboarding/FarmSetupScreen';
 import { LanguageScreen } from '@/screens/onboarding/LanguageScreen';
 import { MilkEntryScreen } from '@/screens/today/MilkEntryScreen';
 import { MilkHistoryScreen } from '@/screens/today/MilkHistoryScreen';
+import { NotificationCenter } from '@/notifications/NotificationCenter';
+import { NotifySettingsScreen } from '@/screens/more/NotifySettingsScreen';
 import { useAppStore } from '@/store/appStore';
 import { colors } from '@/theme';
 import { MainTabs } from './MainTabs';
@@ -95,6 +97,7 @@ export function RootNavigator() {
             <Stack.Screen name="Family" component={FamilyScreen} />
             <Stack.Screen name="LanguageSettings" component={LanguageSettingsScreen} />
             <Stack.Screen name="Reminders" component={RemindersScreen} />
+            <Stack.Screen name="NotifySettings" component={NotifySettingsScreen} />
             <Stack.Screen name="Backup" component={BackupScreen} />
             <Stack.Screen name="Help" component={HelpScreen} />
           </Stack.Group>
@@ -116,6 +119,7 @@ export function RootNavigator() {
           </Stack.Group>
         )}
       </Stack.Navigator>
+      {inApp ? <NotificationCenter /> : null}
     </>
   );
 }

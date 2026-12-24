@@ -70,7 +70,9 @@
     "takePhoto": "Take a photo",
     "recordVideo": "Record a video",
     "fromGallery": "Choose from gallery",
-    "photoFailed": "Could not get the photo or video. Please try again."
+    "photoFailed": "Could not get the photo or video. Please try again.",
+    "am": "{{hour}} am",
+    "pm": "{{hour}} pm"
   },
   "months": {
     "m1": "Jan",
@@ -366,7 +368,9 @@
     "noneDone": "Nothing done yet",
     "late": "Late: {{date}}",
     "markedDone": "Marked as done",
-    "notDone": "Moved back to To do"
+    "notDone": "Moved back to To do",
+    "record": "Write it down",
+    "addPayment": "Add payment"
   },
   "feed": {
     "title": "Dhaana (feed)",
@@ -862,5 +866,32 @@
     "nobody": "No animal needs this now",
     "usualDate": "Usual date. You can change it.",
     "onceNote": "This one is given once in life."
+  },
+  "notify": {
+    "title": "Reminder times",
+    "tasksTitle": "Reminders of the day",
+    "tasksHint": "One message in the morning with everything for that day: vaccines, breeding, payments and feed.",
+    "milkChannel": "Milk not written",
+    "milkHint": "Only when you have not written the milk by this time.",
+    "when": "What time?",
+    "morningAfter": "Morning milk",
+    "eveningAfter": "Evening milk",
+    "on": "On",
+    "off": "Off",
+    "battery": "If reminders do not come, open the battery settings of your phone and allow Gomata to run in the background.",
+    "askTitle": "Get reminders on your phone",
+    "askText": "We tell you when a vaccine, calving, payment or feed is due. Works without internet.",
+    "allow": "Turn on",
+    "notNow": "Not now",
+    "one": "1 thing to do today",
+    "many": "{{n}} things to do today",
+    "more": "and {{n}} more",
+    "again": "{{task}}, still to do",
+    "calvingSoon": "Calving expected {{date}}",
+    "feed": "Finishes on {{date}}",
+    "feedOut": "Finished. Buy more today.",
+    "milk_morning": "Morning milk is not written yet",
+    "milk_evening": "Evening milk is not written yet",
+    "milkText": "Tap to write how many litres you got."
   }
 }

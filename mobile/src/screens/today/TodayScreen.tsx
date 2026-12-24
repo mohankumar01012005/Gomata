@@ -24,6 +24,9 @@ import { useAnimalName, useLedger } from '@/repositories/farm';
 import { usePendingCount, useRows } from '@/repositories/hooks';
 import type { MilkSession } from '@/repositories/types';
 import { MoneySummary } from '@/screens/khata/MoneySummary';
+import { NotifyNotice } from '@/notifications/NotifyNotice';
+import { useTasks } from '@/repositories/tasks';
+import { AutoTaskRow } from '@/screens/more/AutoTaskRow';
 import { ReminderRow } from '@/screens/more/ReminderRow';
 import { useAppStore } from '@/store/appStore';
 import { colors, radius, spacing } from '@/theme';
@@ -45,7 +48,7 @@ export function TodayScreen() {
   const profile = useAppStore(s => s.profile);
   const pending = usePendingCount();
   const animals = useRows('animals');
-  const reminders = useRows('reminders');
+  const { auto, due, queries: taskQueries } = useTasks();
   const { ledger, milk, queries } = useLedger();
   const animalName = useAnimalName();
   const now = today();
@@ -55,9 +58,6 @@ export function TodayScreen() {
     const percent = a.status === 'milking' ? milkDrop(milk, a.id, now) : null;
     return percent ? [{ animal: a, percent }] : [];
   });
-  const due = reminders.rows
-    .filter(r => !r.done && r.due_date <= now)
-    .sort((a, b) => a.due_date.localeCompare(b.due_date));
 
   return (
     <Screen
@@ -81,7 +81,7 @@ export function TodayScreen() {
         </Row>
       }
     >
-      <QueryBoundary queries={[animals.query, reminders.query, ...queries]}>
+      <QueryBoundary queries={[animals.query, ...taskQueries, ...queries]}>
         {herd.length ? (
           <>
             <MilkCard />
@@ -118,15 +118,21 @@ export function TodayScreen() {
           action={t('common.seeAll')}
           onAction={() => nav.navigate('Reminders')}
         />
-        <Card>
-          {due.length ? (
-            due.map((r, i) => (
-              <Stack key={r.id}>
-                {i ? <Divider /> : null}
-                <ReminderRow reminder={r} />
-              </Stack>
-            ))
-          ) : (
+        <NotifyNotice canHide />
+        <Card testID="today-tasks">
+          {auto.map((task, i) => (
+            <Stack key={task.kind === 'milk' ? task.session : task.feed.id}>
+              {i ? <Divider /> : null}
+              <AutoTaskRow task={task} />
+            </Stack>
+          ))}
+          {due.map((r, i) => (
+            <Stack key={r.id}>
+              {i || auto.length ? <Divider /> : null}
+              <ReminderRow reminder={r} />
+            </Stack>
+          ))}
+          {due.length || auto.length ? null : (
             <Row>
               <Icon name="check-circle-outline" size={26} color={colors.positive} />
               <AppText style={styles.flex}>{t('today.noReminders')}</AppText>

@@ -14,7 +14,8 @@ import {
 import { LANGUAGES } from '@/i18n';
 import type { AppStackParamList } from '@/navigation/types';
 import { useNav } from '@/navigation/useNav';
-import { usePendingCount, useRows } from '@/repositories/hooks';
+import { usePendingCount } from '@/repositories/hooks';
+import { useTasks } from '@/repositories/tasks';
 import { useAppStore } from '@/store/appStore';
 import { formatPhone } from '@/utils/phone';
 
@@ -33,7 +34,8 @@ export function MoreScreen() {
   const nav = useNav();
   const { profile, language, logout } = useAppStore();
   const pending = usePendingCount();
-  const open = useRows('reminders').rows.filter(r => !r.done).length;
+  const tasks = useTasks();
+  const open = tasks.open.length + tasks.auto.length;
   const [leaving, setLeaving] = useState(false);
 
   const group = (items: Item[]) => (

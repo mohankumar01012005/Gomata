@@ -39,6 +39,7 @@ export function CustomerDetailScreen({ navigation, route }: Props) {
   const deliveries = useRows('milk_deliveries');
   const payments = useRows('customer_payments');
   const bills = useRows('bills');
+  const reminders = useRows('reminders').rows;
   const profile = useAppStore(s => s.profile);
   const [wrongPayment, setWrongPayment] = useState<Payment | null>(null);
   const [month, setMonth] = useState(monthOf(today()));
@@ -240,9 +241,15 @@ export function CustomerDetailScreen({ navigation, route }: Props) {
               message={t('khata.deleteText')}
               confirmLabel={t('common.delete')}
               onConfirm={() =>
-                commit([remove('milk_customers', customer.id)], t('common.deleted')).then(
-                  ok => ok && navigation.goBack(),
-                )
+                commit(
+                  [
+                    remove('milk_customers', customer.id),
+                    ...reminders
+                      .filter(r => r.ref_id === customer.id && !r.done)
+                      .map(r => remove('reminders', r.id)),
+                  ],
+                  t('common.deleted'),
+                ).then(ok => ok && navigation.goBack())
               }
             />
           </>
