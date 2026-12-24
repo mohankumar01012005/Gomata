@@ -76,8 +76,8 @@ describe('FarmDataRepository', () => {
     expect(mockSqliteUndo).toHaveBeenCalledTimes(1);
   });
 
-  it('adds up waiting changes from both stores', async () => {
-    expect(await repository.pendingCount()).toBe(5);
+  it('counts only real rows as waiting, sample data never goes to the server', async () => {
+    expect(await repository.pendingCount()).toBe(2);
   });
 
   it('only syncs with the server when really logged in', async () => {

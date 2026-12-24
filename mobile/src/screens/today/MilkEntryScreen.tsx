@@ -40,6 +40,7 @@ import { averageLitres, sumLitres } from '@/utils/animals';
 import { addDays, today } from '@/utils/date';
 import { inrRate, litres } from '@/utils/format';
 import { DEFAULT_MILK_RATE } from '@/utils/money';
+import { EVENING_FROM } from '@/utils/today';
 import { toNumber, toText } from '@/utils/numberInput';
 
 const DESTINATIONS: { value: MilkDestination; icon: IconName }[] = [
@@ -59,7 +60,7 @@ export function MilkEntryScreen({ route }: Props) {
   const entries = useRows('milk_entries');
   const animals = useRows('animals');
   const [session, setSession] = useState<MilkSession>(
-    route.params?.session ?? (new Date().getHours() < 14 ? 'morning' : 'evening'),
+    route.params?.session ?? (new Date().getHours() < EVENING_FROM ? 'morning' : 'evening'),
   );
   const [date, setDate] = useState(today());
   /** Litres typed before the user changed the session or day, so they are not lost. */

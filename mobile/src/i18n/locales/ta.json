@@ -194,17 +194,26 @@
     "clear": "Clear everything (see empty screens)"
   },
   "today": {
-    "goodMorning": "Good morning, {{name}}",
-    "goodAfternoon": "Good afternoon, {{name}}",
-    "goodEvening": "Good evening, {{name}}",
     "reminders": "Reminders",
-    "noReminders": "Nothing to do today",
+    "noReminders": "No reminders today",
     "thisMonth": "This month ({{month}})",
     "quick": "Quick actions",
-    "quickMilk": "Add milk",
     "quickExpense": "Add expense",
     "quickAnimal": "Add animal",
-    "quickPayment": "Customer payment"
+    "quickPayment": "Customer payment",
+    "greet_morning": "Good morning, {{name}}",
+    "greet_afternoon": "Good afternoon, {{name}}",
+    "greet_evening": "Good evening, {{name}}",
+    "hello_morning": "Good morning",
+    "hello_afternoon": "Good afternoon",
+    "hello_evening": "Good evening",
+    "milkLate": "Not written yet",
+    "milkTotal": "Today {{litres}}",
+    "milkYesterday": "Yesterday {{litres}}",
+    "changeMilk": "See or change milk",
+    "showAll": "Show all {{n}} reminders",
+    "moreDrops": "Milk is falling in {{n}} more animals",
+    "monthEmpty": "Write milk or an expense to see your profit here."
   },
   "milk": {
     "today": "Milk today",

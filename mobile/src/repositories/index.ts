@@ -35,12 +35,9 @@ class FarmDataRepository implements FarmRepository {
     };
   }
 
-  async pendingCount(): Promise<number> {
-    const [real, sample] = await Promise.all([
-      sqliteRepository.pendingCount(),
-      mockRepository.pendingCount(),
-    ]);
-    return real + sample;
+  /** Only real rows: sample data never goes to the server, so it is not waiting for it. */
+  pendingCount(): Promise<number> {
+    return sqliteRepository.pendingCount();
   }
 
   /** Real push/pull for the SQLite tables (needs a server login), then the sample data. */

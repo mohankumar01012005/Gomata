@@ -15,7 +15,7 @@ export type OnboardingStackParamList = {
 export type MainTabParamList = {
   Today: undefined;
   Animals: undefined;
-  Khata: undefined;
+  Khata: { tab?: 'customers' | 'money' | 'udhaar' } | undefined;
   Mandi: undefined;
 };
 
