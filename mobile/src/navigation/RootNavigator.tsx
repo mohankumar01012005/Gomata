@@ -26,6 +26,7 @@ import { ListingDetailScreen } from '@/screens/mandi/ListingDetailScreen';
 import { MyListingsScreen } from '@/screens/mandi/MyListingsScreen';
 import { BackupScreen } from '@/screens/more/BackupScreen';
 import { FamilyScreen } from '@/screens/more/FamilyScreen';
+import { JoinFarmScreen } from '@/screens/more/JoinFarmScreen';
 import { HelpScreen } from '@/screens/more/HelpScreen';
 import { LanguageSettingsScreen } from '@/screens/more/LanguageSettingsScreen';
 import { MoreScreen } from '@/screens/more/MoreScreen';
@@ -40,11 +41,18 @@ import { MilkHistoryScreen } from '@/screens/today/MilkHistoryScreen';
 import { NotificationCenter } from '@/notifications/NotificationCenter';
 import { NotifySettingsScreen } from '@/screens/more/NotifySettingsScreen';
 import { useAppStore } from '@/store/appStore';
+import { useAutoSync } from '@/sync/autoSync';
 import { colors } from '@/theme';
 import { MainTabs } from './MainTabs';
 import type { RootParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootParamList>();
+
+/** Only while logged in. */
+function AutoSync() {
+  useAutoSync();
+  return null;
+}
 
 /**
  * First run: Language -> Log in / Sign up (email + password) -> Farm setup -> Animal count -> Today.
@@ -95,6 +103,7 @@ export function RootNavigator() {
             <Stack.Screen name="More" component={MoreScreen} />
             <Stack.Screen name="Profile" component={ProfileScreen} />
             <Stack.Screen name="Family" component={FamilyScreen} />
+            <Stack.Screen name="JoinFarm" component={JoinFarmScreen} />
             <Stack.Screen name="LanguageSettings" component={LanguageSettingsScreen} />
             <Stack.Screen name="Reminders" component={RemindersScreen} />
             <Stack.Screen name="NotifySettings" component={NotifySettingsScreen} />
@@ -108,6 +117,7 @@ export function RootNavigator() {
               <>
                 <Stack.Screen name="FarmSetup" component={FarmSetupScreen} />
                 <Stack.Screen name="AnimalCount" component={AnimalCountScreen} />
+                <Stack.Screen name="JoinFarm" component={JoinFarmScreen} />
               </>
             ) : (
               <Stack.Screen
@@ -119,7 +129,12 @@ export function RootNavigator() {
           </Stack.Group>
         )}
       </Stack.Navigator>
-      {inApp ? <NotificationCenter /> : null}
+      {inApp ? (
+        <>
+          <NotificationCenter />
+          <AutoSync />
+        </>
+      ) : null}
     </>
   );
 }

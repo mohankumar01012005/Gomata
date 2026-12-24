@@ -20,7 +20,6 @@ const mockShown = new Set<string>();
 const mockSession = { farm: { id: 'farm-1' }, user: null };
 jest.mock('@op-engineering/op-sqlite', () => require('@/testing/nodeSqlite').opSqlite);
 jest.mock('@/store/appStore', () => ({ getAppState: () => mockSession }));
-jest.mock('@/sync/syncService', () => ({ KEY_LAST_PUSHED: 'sync.last_pushed_at' }));
 jest.mock('react-native-notify-kit', () => ({
   __esModule: true,
   AlarmType: { SET_AND_ALLOW_WHILE_IDLE: 1 },

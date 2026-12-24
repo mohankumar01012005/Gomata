@@ -1,6 +1,5 @@
 import { mockRepository } from '@/mocks/mockRepository';
-import { getAppState } from '@/store/appStore';
-import { syncNow } from '@/sync/syncService';
+import { syncNow, type SyncResult } from '@/sync/syncService';
 import { isSqliteTable, sqliteRepository } from './sqliteRepository';
 import type { Change, FarmRepository, TableName, Tables, Undo } from './types';
 
@@ -40,15 +39,14 @@ class FarmDataRepository implements FarmRepository {
     return sqliteRepository.pendingCount();
   }
 
-  /** Real push/pull for the SQLite tables (needs a server login), then the sample data. */
-  async sync(): Promise<void> {
-    const { token } = getAppState();
-    if (token && token !== 'dev-offline') {
-      await syncNow();
+  /** Sample data stays on the phone, so only the SQLite tables sync. */
+  async sync(): Promise<SyncResult> {
+    try {
+      return await syncNow();
+    } finally {
       sqliteRepository.resetFeedCatchUp();
     }
-    await mockRepository.sync();
   }
 }
 
-export const repository: FarmRepository = new FarmDataRepository();
+export const repository = new FarmDataRepository();

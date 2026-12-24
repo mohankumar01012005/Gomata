@@ -21,6 +21,15 @@ export async function register(input: {
   return data;
 }
 
+/** Who am I and which farm am I on. `token` comes along when the login pass was renewed. */
+export async function fetchMe(): Promise<Omit<SessionResponse, 'token'> & { token?: string }> {
+  return (await api.get('/auth/me')).data;
+}
+
+export async function saveMe(me: { name: string; language: LanguageCode }): Promise<void> {
+  await api.patch('/auth/me', me);
+}
+
 export async function login(input: { email: string; password: string }): Promise<SessionResponse> {
   const { data } = await api.post<SessionResponse>('/auth/login', input);
   return data;

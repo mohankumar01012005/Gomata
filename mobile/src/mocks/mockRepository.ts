@@ -20,7 +20,6 @@ const FARM_ID = 'mock-farm';
 class MockRepository implements FarmRepository {
   private data: Data | null = null;
   private loading: Promise<Data> | null = null;
-  private lastSync = nowIso();
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
 
   private load(): Promise<Data> {
@@ -28,7 +27,6 @@ class MockRepository implements FarmRepository {
     this.loading ??= (async () => {
       const saved = await kvGet(SNAPSHOT_KEY);
       this.data = saved ? (JSON.parse(saved) as Data) : buildSeed();
-      this.lastSync = nowIso();
       return this.data;
     })().finally(() => {
       this.loading = null;
@@ -91,21 +89,6 @@ class MockRepository implements FarmRepository {
       }
       this.saveSoon();
     };
-  }
-
-  async pendingCount(): Promise<number> {
-    const data = await this.load();
-    return Object.values(data).reduce(
-      (n, rows) => n + (rows as BaseRow[]).filter(r => r.updated_at > this.lastSync).length,
-      0,
-    );
-  }
-
-  /** Pretends to sync. The real push and pull live in src/sync/syncService.ts. */
-  async sync(): Promise<void> {
-    await this.load();
-    await new Promise<void>(resolve => setTimeout(resolve, 800));
-    this.lastSync = nowIso();
   }
 
   /** Development helper: start with the sample farm, or with nothing to see the empty states. */

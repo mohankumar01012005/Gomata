@@ -109,7 +109,7 @@ beforeAll(async () => {
   migrations().forEach(sql => testDb.exec(sql));
 });
 beforeEach(() => {
-  for (const t of ['animals', 'milk_entries', 'reminders', 'transactions']) {
+  for (const t of ['animals', 'milk_entries', 'reminders', 'transactions', 'outbox']) {
     testDb.exec(`DELETE FROM ${t}`);
   }
   queryClient.clear();
@@ -183,6 +183,7 @@ it('ticking a reminder saves it and takes it off the page', async () => {
   expect(page()).toContain('Vaccination: V1');
   await tap('reminder-r1');
   await settle();
+  for (let i = 0; i < 50 && page().includes('Vaccination: V1'); i++) await settle();
   expect(page()).not.toContain('Vaccination: V1');
   expect((await repo.list('reminders'))[0]).toMatchObject({ done: true });
 });

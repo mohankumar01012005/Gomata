@@ -3,19 +3,17 @@
  *
  * - Every row belongs to the logged-in user's farm; list() only returns that farm's rows,
  *   so a second account on the same phone never sees the first one's animals.
- * - Every write sets updated_at = now, which is what src/sync/syncService.ts pushes.
+ * - Every write sets updated_at, and SQLite puts the row in the outbox for sync.
  * - Deletes are soft (deleted_at), so they sync and can be undone.
  * - commit() runs all changes in one SQLite transaction: all are saved or none.
  */
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { db, getRawDb } from '@/db/client';
-import { kvGet } from '@/db/kv';
 import { syncTables } from '@/db/schema';
 import { getAppState } from '@/store/appStore';
-import { KEY_LAST_PUSHED } from '@/sync/syncService';
 import { feedCatchUp } from '@/utils/feed';
-import { newId, nowIso, todayLocal } from '@/utils/id';
+import { laterThan, newId, nowIso, todayLocal } from '@/utils/id';
 import type { BaseRow, Change, TableName, Tables, Undo } from './types';
 
 /** Tables whose rows live in SQLite. The rest still come from the sample-data repository. */
@@ -98,7 +96,6 @@ class SqliteRepository {
       this.rows('feed_plans'),
       this.rows('animals'),
     ]);
-    const now = nowIso();
     const table = tableOf('feed_stock_txns');
     const statements = feedCatchUp(types, txns, plans, animals, today).flatMap(c =>
       c.kind === 'insert'
@@ -108,8 +105,9 @@ class SqliteRepository {
               .values({
                 ...c.row,
                 farm_id: farmId,
-                created_at: now,
-                updated_at: now,
+                // As old as the day itself, so a correction made on any phone always wins.
+                created_at: `${String(c.row.date)}T00:00:00.000Z`,
+                updated_at: `${String(c.row.date)}T00:00:00.000Z`,
                 deleted_at: null,
               } as never)
               // Already there, for example synced from another phone: keep that one.
@@ -165,7 +163,11 @@ class SqliteRepository {
         if (existing) {
           return db
             .update(table)
-            .set({ ...c.row, updated_at: now, deleted_at: null } as never)
+            .set({
+              ...c.row,
+              updated_at: laterThan(existing.updated_at),
+              deleted_at: null,
+            } as never)
             .where(eq(table.id, id))
             .toSQL();
         }
@@ -186,7 +188,7 @@ class SqliteRepository {
       done.push({ table: name, id: c.id, before: old });
       return db
         .update(table)
-        .set({ ...c.patch, updated_at: now } as never)
+        .set({ ...c.patch, updated_at: laterThan(old.updated_at) } as never)
         .where(eq(table.id, c.id))
         .toSQL();
     });
@@ -207,11 +209,16 @@ class SqliteRepository {
     if (feedChanged) this.resetFeedCatchUp();
 
     return async () => {
-      const now = nowIso();
+      const current = new Map<string, BaseRow>();
+      for (const name of new Set(done.map(d => d.table))) {
+        const ids = done.flatMap(d => (d.table === name ? [d.id] : []));
+        for (const [id, row] of await this.snapshot(name, ids)) current.set(`${name}:${id}`, row);
+      }
       // Put rows back as they were, newest change first. Undo is itself a change, so it
       // gets a new updated_at and syncs like any other edit.
       const undo = [...done].reverse().map(({ table: name, id, before }) => {
         const table = tableOf(name);
+        const now = laterThan(current.get(`${name}:${id}`)?.updated_at);
         const patch = before
           ? { ...before, updated_at: now }
           : { deleted_at: now, updated_at: now };
@@ -226,20 +233,13 @@ class SqliteRepository {
     };
   }
 
-  /** Rows of this farm changed since the last successful push. */
+  /** Rows of this farm the server does not have yet. */
   async pendingCount(): Promise<number> {
     await this.catchUpFeed();
-    const since = (await kvGet(KEY_LAST_PUSHED)) ?? new Date(0).toISOString();
-    const farmId = currentFarmId();
-    let n = 0;
-    for (const name of SQLITE_TABLES) {
-      const res = await getRawDb().execute(
-        `SELECT COUNT(*) AS n FROM "${name}" WHERE farm_id = ? AND updated_at > ?`,
-        [farmId, since],
-      );
-      n += Number(res.rows[0]?.n ?? 0);
-    }
-    return n;
+    const res = await getRawDb().execute('SELECT COUNT(*) AS n FROM outbox WHERE farm_id = ?', [
+      currentFarmId(),
+    ]);
+    return Number(res.rows[0]?.n ?? 0);
   }
 }
 

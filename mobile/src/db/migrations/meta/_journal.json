@@ -22,6 +22,13 @@
       "when": 1798078942184,
       "tag": "0002_customer_billing",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798089723251,
+      "tag": "0003_outbox",
+      "breakpoints": true
     }
   ]
 }

@@ -7,7 +7,6 @@ import { insert, remove, update, type Customer } from '../types';
 const mockSession = { farm: { id: 'farm-1' }, user: null };
 jest.mock('@op-engineering/op-sqlite', () => require('@/testing/nodeSqlite').opSqlite);
 jest.mock('@/store/appStore', () => ({ getAppState: () => mockSession }));
-jest.mock('@/sync/syncService', () => ({ KEY_LAST_PUSHED: 'sync.last_pushed_at' }));
 
 const { sqliteRepository: repo } =
   require('../sqliteRepository') as typeof import('../sqliteRepository');

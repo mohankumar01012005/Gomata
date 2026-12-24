@@ -16,6 +16,7 @@ coverage/
 
 # ---------- server ----------
 server/dist/
+server/uploads/
 
 # ---------- React Native / Android ----------
 mobile/android/.gradle/

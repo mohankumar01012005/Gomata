@@ -9,6 +9,7 @@ export type OnboardingStackParamList = {
   Phone: undefined;
   Otp: { phone: string };
   FarmSetup: undefined;
+  JoinFarm: undefined;
   AnimalCount: undefined;
 };
 
@@ -56,6 +57,7 @@ export type AppStackParamList = {
   More: undefined;
   Profile: undefined;
   Family: undefined;
+  JoinFarm: undefined;
   LanguageSettings: undefined;
   Reminders: undefined;
   NotifySettings: undefined;

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import {
   launchCamera,
   launchImageLibrary,
@@ -12,6 +12,7 @@ import { AppText } from './AppText';
 import { BottomSheet } from './BottomSheet';
 import { Icon } from './Icon';
 import { Row, Stack } from './layout';
+import { Photo } from './Photo';
 import { showToast } from './Toast';
 
 /** Photos are shrunk before saving, for small phones and slow internet. */
@@ -59,7 +60,7 @@ export function PhotoPicker({
             {video ? (
               <Icon name="video-check" size={44} color={colors.positive} />
             ) : (
-              <Image source={{ uri }} style={styles.image} resizeMethod="resize" />
+              <Photo uri={uri} style={styles.image} />
             )}
             <Pressable
               accessibilityRole="button"

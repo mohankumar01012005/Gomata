@@ -7,7 +7,7 @@
  *
  * After changing this file run `npm run db:generate` to create a new migration.
  */
-import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 export type Species = 'cow' | 'buffalo' | 'goat' | 'sheep';
 export type AnimalStatus = 'milking' | 'dry' | 'pregnant' | 'calf' | 'sold' | 'dead';
@@ -293,6 +293,25 @@ export const kv = sqliteTable('kv', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
 });
+
+/**
+ * Local-only list of rows the server does not have yet. SQLite triggers (migration 0003) add
+ * every insert and update, so no part of the app can forget it. Sync takes a row out when the
+ * server has accepted exactly that version.
+ */
+export const outbox = sqliteTable(
+  'outbox',
+  {
+    table_name: text('table_name').notNull(),
+    row_id: text('row_id').notNull(),
+    farm_id: text('farm_id').notNull(),
+    updated_at: text('updated_at').notNull(),
+  },
+  t => [
+    primaryKey({ columns: [t.table_name, t.row_id] }),
+    index('outbox_farm_idx').on(t.farm_id, t.table_name),
+  ],
+);
 
 /** Same names and order as the server's `syncTables` (parents before children). */
 export const syncTables = {

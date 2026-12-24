@@ -74,12 +74,6 @@ export interface Message extends BaseRow {
   mine: boolean;
   text: string;
 }
-export interface Member extends BaseRow {
-  name: string;
-  phone: string;
-  role: 'owner' | 'member';
-  status: 'active' | 'invited';
-}
 
 export interface Tables {
   animals: Animal;
@@ -100,7 +94,6 @@ export interface Tables {
   listings: Listing;
   chats: Chat;
   messages: Message;
-  farm_members: Member;
 }
 export type TableName = keyof Tables;
 
@@ -116,16 +109,13 @@ export type Undo = () => Promise<void>;
 
 /**
  * Everything the screens know about storage. The mock keeps rows in memory; an op-sqlite
- * version implements the same four methods and is swapped in repositories/index.ts.
+ * version implements the same methods and is swapped in repositories/index.ts.
  */
 export interface FarmRepository {
   /** All rows that are not deleted. */
   list<K extends TableName>(table: K): Promise<Tables[K][]>;
   /** Apply several changes together. Either all of them are saved or none. */
   commit(changes: Change[]): Promise<Undo>;
-  /** Number of rows changed since the last sync. */
-  pendingCount(): Promise<number>;
-  sync(): Promise<void>;
 }
 
 // Typed builders, so a wrong column name is a compile error.

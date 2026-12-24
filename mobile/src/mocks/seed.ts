@@ -23,7 +23,6 @@ export const emptyData = (): Data => ({
   listings: [],
   chats: [],
   messages: [],
-  farm_members: [],
 });
 
 /** Repeatable "random" number from 0 to 1, so the sample farm looks the same every time. */
@@ -554,9 +553,6 @@ export function buildSeed(): Data {
     [false, 'Final price?'],
     [true, 'Rs 85,000 final.'],
   ]);
-
-  add('farm_members', { name: 'Savita', phone: '+919812000111', role: 'member', status: 'active' });
-  add('farm_members', { name: 'Rohit', phone: '+919812000222', role: 'member', status: 'invited' });
 
   // Nothing in the sample is dated in the future by mistake.
   data.milk_entries = data.milk_entries.filter(e => daysBetween(e.date, now) >= 0);

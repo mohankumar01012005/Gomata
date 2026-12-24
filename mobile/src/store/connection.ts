@@ -7,9 +7,15 @@ import { config } from '@/config';
  * Can we reach our own server? That is what matters for sync, and it needs no extra native
  * library. The request goes to `/`, not `/health`, so it never wakes the database.
  */
-export const useConnection = create<{ online: boolean; syncing: boolean }>(() => ({
+export const useConnection = create<{
+  online: boolean;
+  syncing: boolean;
+  /** Entries the server did not take at the last sync. */
+  rejected: number;
+}>(() => ({
   online: true,
   syncing: false,
+  rejected: 0,
 }));
 
 const CHECK_EVERY_MS = 60_000;

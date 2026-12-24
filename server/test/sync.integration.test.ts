@@ -1,32 +1,17 @@
 /** Sync against a real Postgres (PGlite, in memory), built from our migrations. */
 import { randomUUID } from 'node:crypto';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { buildApp } from '../src/app.js';
-import type { Db } from '../src/db/client.js';
 import * as schema from '../src/db/schema.js';
-import { loadEnv } from '../src/env.js';
+import { testServer } from './testServer.js';
 
-const env = loadEnv({ NODE_ENV: 'test', JWT_SECRET: 'test-secret-test-secret-test-secret-1234' });
-const pg = new PGlite();
-const db = drizzle(pg, { schema });
-let app: Awaited<ReturnType<typeof buildApp>>;
-
-async function newFarm(name: string) {
-  const user = randomUUID();
-  const farm = randomUUID();
-  await db.insert(schema.users).values({ id: user, name });
-  await db.insert(schema.farms).values({ id: farm, farm_id: farm, name, owner_id: user });
-  await db.insert(schema.farmMembers).values({ id: randomUUID(), farm_id: farm, user_id: user, role: 'owner' });
-  return { farm, headers: { authorization: `Bearer ${app.jwt.sign({ sub: user } as never)}` } };
-}
+const { db, pg, start, newFarm } = testServer();
+let app: Awaited<ReturnType<typeof start>>;
 type Farm = Awaited<ReturnType<typeof newFarm>>;
 const push = (f: Farm, changes: Record<string, unknown[]>) =>
   app.inject({ method: 'POST', url: '/sync/push', headers: f.headers, payload: { changes } });
-const pull = async (f: Farm) =>
-  (await app.inject({ method: 'GET', url: '/sync/pull', headers: f.headers })).json().changes;
+const pullFrom = async (f: Farm, cursor = 0) =>
+  (await app.inject({ method: 'GET', url: `/sync/pull?farm_id=${f.farm}&cursor=${cursor}`, headers: f.headers })).json();
+const pull = async (f: Farm) => (await pullFrom(f)).changes;
 
 /** A row the way the phone sends it. */
 const row = (f: Farm, values: Record<string, unknown>, updated_at = '2026-12-20T10:00:00.000Z') => ({
@@ -50,9 +35,7 @@ const customer = (f: Farm, more = {}) =>
   });
 
 beforeAll(async () => {
-  await migrate(db, { migrationsFolder: './drizzle' });
-  app = await buildApp({ env, db: db as unknown as Db, logger: false });
-  await app.ready();
+  app = await start();
 }, 60_000);
 afterAll(async () => {
   await app?.close();
@@ -170,5 +153,77 @@ describe('breeding and health through sync', () => {
     const got = await pull(f);
     expect(got.reminders).toHaveLength(1);
     expect(got.reminders[0].done).toBe(true);
+  });
+});
+
+describe('nothing gets lost between two phones', () => {
+  const animal = (f: Farm, name: string, at?: string) => row(f, { species: 'cow', name, status: 'milking' }, at);
+  const names = (r: { changes: { animals?: { name: string }[] } }) => (r.changes.animals ?? []).map(a => a.name);
+
+  it('delivers an entry that was made offline and sent days later', async () => {
+    const f = await newFarm('Late');
+    await push(f, { animals: [animal(f, 'New', '2026-12-23T10:00:00.000Z')] });
+    const first = await pullFrom(f); // the second phone is up to date now
+    await push(f, { animals: [animal(f, 'Old entry', '2026-12-10T10:00:00.000Z')] });
+    const second = await pullFrom(f, first.cursor);
+    expect(names(second)).toEqual(['Old entry']);
+    expect(names(await pullFrom(f, second.cursor))).toEqual([]);
+  });
+
+  it('sends a changed row again, but not when an older version arrives', async () => {
+    const f = await newFarm('Change');
+    const a = animal(f, 'A', '2026-12-20T10:00:00.000Z');
+    await push(f, { animals: [a] });
+    const { cursor } = await pullFrom(f);
+    await push(f, { animals: [{ ...a, name: 'older', updated_at: '2026-12-19T10:00:00.000Z' }] });
+    expect(names(await pullFrom(f, cursor))).toEqual([]);
+    await push(f, { animals: [{ ...a, name: 'newer', updated_at: '2026-12-21T10:00:00.000Z' }] });
+    expect(names(await pullFrom(f, cursor))).toEqual(['newer']);
+  });
+
+  it('does not let a phone with a wrong clock win for ever', async () => {
+    const f = await newFarm('Clock');
+    const a = animal(f, 'from 2030', '2030-01-01T00:00:00.000Z');
+    await push(f, { animals: [a] });
+    const [stored] = (await pull(f)).animals;
+    expect(new Date(stored.updated_at).getTime()).toBeLessThanOrEqual(Date.now());
+    await push(f, { animals: [{ ...a, name: 'fixed', updated_at: new Date(Date.now() + 5).toISOString() }] });
+    await new Promise(r => setTimeout(r, 10));
+    await push(f, { animals: [{ ...a, name: 'fixed', updated_at: new Date().toISOString() }] });
+    expect(names(await pullFrom(f))).toEqual(['fixed']);
+  });
+
+  it('pages through a big farm without missing or repeating for ever', async () => {
+    const f = await newFarm('Big');
+    for (let n = 0; n < 5; n++) {
+      await push(f, { animals: Array.from({ length: 450 }, (_, i) => animal(f, `${n}-${i}`)) });
+    }
+    const got = new Set<string>();
+    let cursor = 0;
+    let pages = 0;
+    for (let more = true; more; pages++) {
+      const r = await pullFrom(f, cursor);
+      names(r).forEach(n => got.add(n));
+      expect(r.cursor).toBeGreaterThan(cursor);
+      ({ cursor } = r);
+      more = r.has_more;
+    }
+    expect(got.size).toBe(2250);
+    expect(pages).toBe(3);
+  });
+
+  it('keeps the good rows when one row in the same table is bad', async () => {
+    const f = await newFarm('Bad');
+    const bad = { ...animal(f, 'bad'), species: 'dragon' };
+    const res = await push(f, { animals: [animal(f, 'good 1'), bad, animal(f, 'good 2')] });
+    expect(res.json()).toMatchObject({ applied: { animals: 2 }, rejected: [{ id: bad.id, reason: 'db_error' }] });
+    expect(names(await pullFrom(f))).toEqual(['good 1', 'good 2']);
+  });
+
+  it('refuses to read another farm', async () => {
+    const f = await newFarm('Mine');
+    const other = await newFarm('Other');
+    const res = await app.inject({ method: 'GET', url: `/sync/pull?farm_id=${other.farm}`, headers: f.headers });
+    expect(res.statusCode).toBe(403);
   });
 });

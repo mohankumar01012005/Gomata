@@ -5,7 +5,6 @@ const mockSqliteUndo = jest.fn();
 const mockSampleCommit = jest.fn();
 const mockSampleUndo = jest.fn();
 const mockSyncNow = jest.fn();
-let mockToken: string | null = 'jwt';
 
 jest.mock('../sqliteRepository', () => ({
   isSqliteTable: (t: string) => ['animals', 'milk_entries'].includes(t),
@@ -20,12 +19,9 @@ jest.mock('@/mocks/mockRepository', () => ({
   mockRepository: {
     list: jest.fn(async () => [{ id: 'sample' }]),
     commit: (...args: unknown[]) => mockSampleCommit(...args),
-    pendingCount: jest.fn(async () => 3),
-    sync: jest.fn(async () => {}),
   },
 }));
 jest.mock('@/sync/syncService', () => ({ syncNow: () => mockSyncNow() }));
-jest.mock('@/store/appStore', () => ({ getAppState: () => ({ token: mockToken }) }));
 
 // Imported after the mocks above.
 const { repository } = require('../index') as typeof import('../index');
@@ -46,7 +42,6 @@ const listing = update('listings', 'l1', { status: 'sold' });
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockToken = 'jwt';
   mockSqliteCommit.mockResolvedValue(mockSqliteUndo);
   mockSampleCommit.mockResolvedValue(mockSampleUndo);
 });
@@ -80,11 +75,12 @@ describe('FarmDataRepository', () => {
     expect(await repository.pendingCount()).toBe(2);
   });
 
-  it('only syncs with the server when really logged in', async () => {
-    await repository.sync();
-    expect(mockSyncNow).toHaveBeenCalledTimes(1);
-    mockToken = 'dev-offline';
-    await repository.sync();
-    expect(mockSyncNow).toHaveBeenCalledTimes(1);
+  it('looks at the feed again after a sync, also after a failed one', async () => {
+    mockSyncNow.mockResolvedValueOnce({ pulled: 1 });
+    expect(await repository.sync()).toEqual({ pulled: 1 });
+    mockSyncNow.mockRejectedValueOnce(new Error('offline'));
+    await expect(repository.sync()).rejects.toThrow('offline');
+    const { sqliteRepository } = require('../sqliteRepository');
+    expect(sqliteRepository.resetFeedCatchUp).toHaveBeenCalledTimes(2);
   });
 });

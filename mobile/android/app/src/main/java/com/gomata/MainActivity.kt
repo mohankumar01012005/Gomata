@@ -15,6 +15,12 @@ class MainActivity : ReactActivity() {
     super.onCreate(null)
   }
 
+  /** What is not sent yet goes out once there is internet, even when the app stays closed. */
+  override fun onStop() {
+    super.onStop()
+    SyncWorker.schedule(applicationContext)
+  }
+
   /**
    * Returns the name of the main component registered from JavaScript. This is used to schedule
    * rendering of the component.

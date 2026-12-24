@@ -1,4 +1,3 @@
-import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
   AppButton,
@@ -12,12 +11,12 @@ import {
   Stat,
 } from '@/components';
 import { mockRepository } from '@/mocks/mockRepository';
-import { repository } from '@/repositories';
 import { refreshTables, usePendingCount } from '@/repositories/hooks';
 import { useAppStore } from '@/store/appStore';
 import { useConnection } from '@/store/connection';
+import { runSync } from '@/sync/run';
 import { formatDay } from '@/utils/date';
-import { nowIso, todayLocal } from '@/utils/id';
+import { todayLocal } from '@/utils/id';
 
 const time = (iso: string) => {
   const d = new Date(iso);
@@ -28,26 +27,17 @@ const time = (iso: string) => {
 export function BackupScreen() {
   const { t } = useTranslation();
   const pending = usePendingCount();
-  const online = useConnection(s => s.online);
-  const { lastSyncAt, setLastSyncAt } = useAppStore();
+  const { online, syncing, rejected } = useConnection();
+  const lastSyncAt = useAppStore(s => s.lastSyncAt);
 
-  const sync = useMutation({
-    mutationFn: async () => {
-      useConnection.setState({ syncing: true });
-      try {
-        await repository.sync();
-      } finally {
-        useConnection.setState({ syncing: false });
-      }
-    },
-    onSuccess: async () => {
-      setLastSyncAt(nowIso());
-      // Pulled rows may have changed any table.
-      await refreshTables();
-      showToast({ message: t('sync.done'), tone: 'success' });
-    },
-    onError: () => showToast({ message: t('common.networkError'), tone: 'danger' }),
-  });
+  const sync = async () => {
+    const ok = await runSync();
+    showToast(
+      ok
+        ? { message: t('sync.done'), tone: 'success' }
+        : { message: t('common.networkError'), tone: 'danger' },
+    );
+  };
   const sample = async (withSample: boolean) => {
     await mockRepository.reset(withSample);
     await refreshTables();
@@ -75,12 +65,15 @@ export function BackupScreen() {
       {online ? null : (
         <Notice tone="warning" icon="cloud-off-outline" text={t('sync.offlineBanner')} />
       )}
+      {rejected ? (
+        <Notice tone="warning" icon="alert" text={t('sync.rejected', { n: rejected })} />
+      ) : null}
       <AppButton
         icon="sync"
         label={t('more.syncNow')}
-        loading={sync.isPending}
-        disabled={!online}
-        onPress={() => sync.mutate()}
+        testID="sync-now"
+        loading={syncing}
+        onPress={() => sync()}
       />
       <AppText color="textSecondary">{t('sync.explain')}</AppText>
       {__DEV__ ? (

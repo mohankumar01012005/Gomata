@@ -29,6 +29,13 @@
       "when": 1798078941636,
       "tag": "0003_customer_billing",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798089311125,
+      "tag": "0004_family_sync",
+      "breakpoints": true
     }
   ]
 }

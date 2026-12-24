@@ -6,6 +6,8 @@ const EnvSchema = z.object({
   HOST: z.string().default('0.0.0.0'),
   DATABASE_URL: z.string().default(''),
   JWT_SECRET: z.string().default(''),
+  /** Folder for photos and videos. In production it must be a disk that is kept. */
+  MEDIA_DIR: z.string().default(''),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

@@ -21,6 +21,15 @@ export const reminderId = (ref: string, type: string, due: string, label: string
 /** ISO-8601 timestamp used for created_at / updated_at / deleted_at. */
 export const nowIso = (): string => new Date().toISOString();
 
+/**
+ * Time stamp for changing a row. Always later than the version it replaces, also when the clock
+ * of this phone is behind: otherwise the change would lose against the older one.
+ */
+export function laterThan(previous?: string | null): string {
+  const now = nowIso();
+  return previous && now <= previous ? new Date(Date.parse(previous) + 1).toISOString() : now;
+}
+
 /** Local calendar date as YYYY-MM-DD (for milk entries etc.). */
 export function todayLocal(d: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0');

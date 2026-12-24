@@ -14,6 +14,7 @@ import { AppText } from '@/components/AppText';
 import { Logo, LOGO_SPLASH_SCALE } from '@/components/Logo';
 import { hideToast, ToastHost } from '@/components/Toast';
 import { initDb } from '@/db';
+import { usePhotoFiles } from '@/media/photos';
 import i18n from '@/i18n';
 import { navigationRef } from '@/navigation/navigationRef';
 import { RootNavigator } from '@/navigation/RootNavigator';
@@ -43,7 +44,7 @@ function useBootstrap() {
     setState({ status: 'loading' });
     try {
       await initDb();
-      await useAppStore.persist.rehydrate();
+      await Promise.all([useAppStore.persist.rehydrate(), usePhotoFiles.persist.rehydrate()]);
       setState({ status: 'ready' });
     } catch (err) {
       console.error('Bootstrap failed', err);

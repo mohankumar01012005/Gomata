@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import i18n, { type LanguageCode } from '@/i18n';
+import { nextSession } from '@/utils/session';
 import { DEFAULT_NOTIFY, type NotifySettings } from '@/utils/tasks';
 import { kvStorage } from './kvStorage';
 
@@ -16,6 +17,12 @@ export interface SessionUser {
 export interface SessionFarm {
   id: string;
   name: string;
+  village?: string | null;
+  district?: string | null;
+  phone?: string | null;
+  upi_id?: string | null;
+  /** Missing in sessions saved by older versions: those are always the owner. */
+  role?: 'owner' | 'member';
 }
 
 /** Filled in during first-run setup, editable under More. */
@@ -30,6 +37,7 @@ export interface Profile {
   upiId?: string;
   /** User the profile belongs to, so another login starts its own setup. */
   userId: string;
+  farmId?: string;
 }
 
 const EMPTY_PROFILE: Profile = {
@@ -84,22 +92,7 @@ export const useAppStore = create<AppState>()(
         set({ language });
       },
       setSession: ({ token, user, farm }) =>
-        set(s =>
-          s.profile.userId === user.id
-            ? { token, user, farm }
-            : {
-                token,
-                user,
-                farm,
-                onboarded: false,
-                profile: {
-                  ...EMPTY_PROFILE,
-                  userId: user.id,
-                  name: user.name ?? '',
-                  phone: user.phone ?? '',
-                },
-              },
-        ),
+        set(s => ({ token, user, farm, ...nextSession(s, user, farm) })),
       setLastSyncAt: lastSyncAt => set({ lastSyncAt }),
       setProfile: profile => set(s => ({ profile: { ...s.profile, ...profile } })),
       finishOnboarding: () => set({ onboarded: true }),

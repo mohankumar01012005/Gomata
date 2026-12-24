@@ -12,6 +12,7 @@
  */
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   date,
   index,
@@ -19,6 +20,7 @@ import {
   jsonb,
   numeric,
   pgEnum,
+  pgSequence,
   pgTable,
   text,
   timestamp,
@@ -70,13 +72,21 @@ const timestamps = {
 const money = (name: string) => numeric(name, { precision: 12, scale: 2 });
 const qty = (name: string) => numeric(name, { precision: 10, scale: 2 });
 
-/** id + farm_id (FK) + timestamps, and the standard (farm_id, updated_at) sync index. */
+/**
+ * Numbers every write in the order the server received it. Phones ask for "everything after
+ * number N", so an entry made offline and sent days later still reaches the other phones.
+ */
+export const syncSeq = pgSequence('sync_seq');
+export const nextSeq = sql`nextval('sync_seq')`;
+
+/** id + farm_id (FK) + timestamps + change number, with a (farm_id, seq) index for sync. */
 const farmOwned = () => ({
   id: uuid('id').primaryKey(),
   farm_id: uuid('farm_id')
     .notNull()
     .references(() => farms.id, { onDelete: 'cascade' }),
   ...timestamps,
+  seq: bigint('seq', { mode: 'number' }).notNull().default(nextSeq),
 });
 
 // ---------- identity ----------
@@ -88,6 +98,9 @@ export const farms = pgTable('farms', {
   village: text('village'),
   district: text('district'),
   state: text('state'),
+  // Shown on milk bills, the same for everyone on the farm.
+  phone: text('phone'),
+  upi_id: text('upi_id'),
   owner_id: uuid('owner_id').references((): AnyPgColumn => users.id),
   ...timestamps,
 }, t => [index('farms_farm_updated_idx').on(t.farm_id, t.updated_at)]);
@@ -114,9 +127,23 @@ export const farmMembers = pgTable('farm_members', {
   user_id: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   role: farmRoleEnum('role').notNull().default('member'),
 }, t => [
-  index('farm_members_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('farm_members_farm_seq_idx').on(t.farm_id, t.seq),
   uniqueIndex('farm_members_farm_user_uq').on(t.farm_id, t.user_id),
   index('farm_members_user_idx').on(t.user_id),
+]);
+
+/** The owner sends the code to the phone number. Whoever enters it joins the farm, once. */
+export const farmInvites = pgTable('farm_invites', {
+  ...farmOwned(),
+  name: text('name').notNull(),
+  phone: text('phone').notNull(),
+  code: text('code').notNull(),
+  expires_at: ts('expires_at').notNull(),
+  accepted_at: ts('accepted_at'),
+  accepted_by: uuid('accepted_by').references(() => users.id, { onDelete: 'set null' }),
+}, t => [
+  uniqueIndex('farm_invites_code_uq').on(t.code),
+  index('farm_invites_farm_seq_idx').on(t.farm_id, t.seq),
 ]);
 
 // ---------- animals ----------
@@ -133,7 +160,7 @@ export const animals = pgTable('animals', {
   purchase_price: money('purchase_price'),
   purchase_date: date('purchase_date'),
 }, t => [
-  index('animals_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('animals_farm_seq_idx').on(t.farm_id, t.seq),
   index('animals_farm_tag_idx').on(t.farm_id, t.tag_no),
 ]);
 
@@ -150,7 +177,7 @@ export const milkEntries = pgTable('milk_entries', {
   rate: money('rate'),
   destination: milkDestinationEnum('destination').notNull().default('dairy'),
 }, t => [
-  index('milk_entries_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('milk_entries_farm_seq_idx').on(t.farm_id, t.seq),
   index('milk_entries_farm_date_idx').on(t.farm_id, t.date),
   index('milk_entries_animal_idx').on(t.animal_id),
 ]);
@@ -161,7 +188,7 @@ export const feedTypes = pgTable('feed_types', {
   name: text('name').notNull(),
   unit: text('unit').notNull().default('kg'),
   price_per_unit: money('price_per_unit'),
-}, t => [index('feed_types_farm_updated_idx').on(t.farm_id, t.updated_at)]);
+}, t => [index('feed_types_farm_seq_idx').on(t.farm_id, t.seq)]);
 
 export const feedPlans = pgTable('feed_plans', {
   ...farmOwned(),
@@ -171,7 +198,7 @@ export const feedPlans = pgTable('feed_plans', {
   group_status: animalStatusEnum('group_status'),
   qty_per_day: qty('qty_per_day').notNull(),
 }, t => [
-  index('feed_plans_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('feed_plans_farm_seq_idx').on(t.farm_id, t.seq),
   index('feed_plans_feed_type_idx').on(t.feed_type_id),
 ]);
 
@@ -185,7 +212,7 @@ export const feedStockTxns = pgTable('feed_stock_txns', {
   shop_name: text('shop_name'),
   paid: boolean('paid').notNull().default(true),
 }, t => [
-  index('feed_stock_txns_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('feed_stock_txns_farm_seq_idx').on(t.farm_id, t.seq),
   index('feed_stock_txns_feed_type_idx').on(t.feed_type_id),
 ]);
 
@@ -199,7 +226,7 @@ export const milkCustomers = pgTable('milk_customers', {
   advance_balance: money('advance_balance').notNull().default('0'),
   sessions: jsonb('sessions').$type<('morning' | 'evening')[]>().notNull().default(['morning']),
   sort_order: integer('sort_order').notNull().default(0), // position in the delivery round
-}, t => [index('milk_customers_farm_updated_idx').on(t.farm_id, t.updated_at)]);
+}, t => [index('milk_customers_farm_seq_idx').on(t.farm_id, t.seq)]);
 
 export const milkDeliveries = pgTable('milk_deliveries', {
   ...farmOwned(),
@@ -210,7 +237,7 @@ export const milkDeliveries = pgTable('milk_deliveries', {
   rate: money('rate'),
   skipped: boolean('skipped').notNull().default(false),
 }, t => [
-  index('milk_deliveries_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('milk_deliveries_farm_seq_idx').on(t.farm_id, t.seq),
   index('milk_deliveries_customer_date_idx').on(t.customer_id, t.date),
 ]);
 
@@ -223,7 +250,7 @@ export const bills = pgTable('bills', {
   paid: money('paid').notNull().default('0'),
   status: billStatusEnum('status').notNull().default('draft'),
 }, t => [
-  index('bills_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('bills_farm_seq_idx').on(t.farm_id, t.seq),
   index('bills_customer_idx').on(t.customer_id),
 ]);
 
@@ -234,7 +261,7 @@ export const customerPayments = pgTable('customer_payments', {
   method: paymentMethodEnum('method').notNull().default('cash'),
   date: date('date').notNull(),
 }, t => [
-  index('customer_payments_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('customer_payments_farm_seq_idx').on(t.farm_id, t.seq),
   index('customer_payments_customer_idx').on(t.customer_id),
 ]);
 
@@ -246,7 +273,7 @@ export const dairyPayments = pgTable('dairy_payments', {
   period_end: date('period_end').notNull(),
   expected: money('expected').notNull(),
   received: money('received').notNull(),
-}, t => [index('dairy_payments_farm_updated_idx').on(t.farm_id, t.updated_at)]);
+}, t => [index('dairy_payments_farm_seq_idx').on(t.farm_id, t.seq)]);
 
 // ---------- money ----------
 export const transactions = pgTable('transactions', {
@@ -258,7 +285,7 @@ export const transactions = pgTable('transactions', {
   animal_id: uuid('animal_id').references(() => animals.id, { onDelete: 'set null' }),
   note: text('note'),
 }, t => [
-  index('transactions_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('transactions_farm_seq_idx').on(t.farm_id, t.seq),
   index('transactions_farm_date_idx').on(t.farm_id, t.date),
 ]);
 
@@ -271,7 +298,7 @@ export const udhaar = pgTable('udhaar', {
   settled: boolean('settled').notNull().default(false),
   date: date('date').notNull().defaultNow(),
   note: text('note'),
-}, t => [index('udhaar_farm_updated_idx').on(t.farm_id, t.updated_at)]);
+}, t => [index('udhaar_farm_seq_idx').on(t.farm_id, t.seq)]);
 
 // ---------- breeding & health ----------
 export const breedingEvents = pgTable('breeding_events', {
@@ -283,7 +310,7 @@ export const breedingEvents = pgTable('breeding_events', {
   result: text('result'),
   expected_date: date('expected_date'),
 }, t => [
-  index('breeding_events_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('breeding_events_farm_seq_idx').on(t.farm_id, t.seq),
   index('breeding_events_animal_idx').on(t.animal_id),
 ]);
 
@@ -299,7 +326,7 @@ export const healthEvents = pgTable('health_events', {
   // milk from this animal should not be sold until this date (antibiotics etc.)
   withdrawal_until: date('withdrawal_until'),
 }, t => [
-  index('health_events_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('health_events_farm_seq_idx').on(t.farm_id, t.seq),
   index('health_events_animal_idx').on(t.animal_id),
 ]);
 
@@ -311,7 +338,7 @@ export const reminders = pgTable('reminders', {
   done: boolean('done').notNull().default(false),
   label: text('label'), // vaccine name and so on
 }, t => [
-  index('reminders_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('reminders_farm_seq_idx').on(t.farm_id, t.seq),
   index('reminders_farm_due_idx').on(t.farm_id, t.due_date).where(sql`${t.done} = false`),
 ]);
 
@@ -327,7 +354,7 @@ export const listings = pgTable('listings', {
   verified_at: ts('verified_at'),
   status: listingStatusEnum('status').notNull().default('active'),
 }, t => [
-  index('listings_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('listings_farm_seq_idx').on(t.farm_id, t.seq),
   index('listings_status_species_idx').on(t.status, t.species),
 ]);
 
@@ -337,7 +364,7 @@ export const listingMedia = pgTable('listing_media', {
   url: text('url').notNull(),
   type: mediaTypeEnum('type').notNull().default('photo'),
 }, t => [
-  index('listing_media_farm_updated_idx').on(t.farm_id, t.updated_at),
+  index('listing_media_farm_seq_idx').on(t.farm_id, t.seq),
   index('listing_media_listing_idx').on(t.listing_id),
 ]);
 

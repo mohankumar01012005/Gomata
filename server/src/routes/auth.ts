@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { getDummyHash, hashPassword, verifyPassword } from '../auth/password.js';
 import { farmMembers, farms, users } from '../db/schema.js';
 import { isDev } from '../env.js';
+import { currentFarm, publicFarm } from '../farm.js';
 
 export const DEV_OTP = '123456';
 const OTP_TTL_MS = 5 * 60 * 1000;
@@ -54,6 +55,10 @@ const LoginBody = z.object({
   password: z.string().min(1).max(PASSWORD_MAX),
 });
 
+const MeBody = z.object({ name: z.string().trim().min(1).max(80), language: Language });
+/** A phone that syncs regularly gets a new login pass in time and is never logged out. */
+const RENEW_AFTER_S = 24 * 60 * 60;
+
 type UserRow = typeof users.$inferSelect;
 
 /** Creates the user, their farm and the owner membership in one transaction. */
@@ -77,10 +82,7 @@ async function createAccount(
 
 /** Token + the public parts of the user and their farm. Never includes password_hash. */
 async function sessionFor(app: FastifyInstance, user: UserRow) {
-  const db = app.requireDb();
-  const [farm] = user.farm_id
-    ? await db.select().from(farms).where(eq(farms.id, user.farm_id)).limit(1)
-    : [];
+  const mine = await currentFarm(app.requireDb(), user.id);
   return {
     token: app.jwt.sign({ sub: user.id }),
     user: {
@@ -89,9 +91,9 @@ async function sessionFor(app: FastifyInstance, user: UserRow) {
       phone: user.phone,
       name: user.name,
       language: user.language,
-      farm_id: user.farm_id,
+      farm_id: mine?.farm.id ?? null,
     },
-    farm: farm ? { id: farm.id, name: farm.name } : null,
+    farm: mine && publicFarm(mine),
   };
 }
 
@@ -166,6 +168,28 @@ export const authRoutes: FastifyPluginAsync = async app => {
     }
     failures.delete(email);
     return sessionFor(app, user);
+  });
+
+  // ---- Who am I ------------------------------------------------------------------------
+
+  app.get('/me', { onRequest: app.authenticate }, async (req, reply) => {
+    const db = app.requireDb();
+    const [user] = await db.select().from(users).where(eq(users.id, req.user.sub)).limit(1);
+    if (!user || user.deleted_at) return reply.code(401).send({ error: 'unauthorized' });
+    const { token, ...rest } = await sessionFor(app, user);
+    const age = Date.now() / 1000 - ((req.user as { iat?: number }).iat ?? 0);
+    return age > RENEW_AFTER_S ? { token, ...rest } : rest;
+  });
+
+  app.patch('/me', { onRequest: app.authenticate }, async (req, reply) => {
+    const body = MeBody.safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: 'invalid_request' });
+    await app
+      .requireDb()
+      .update(users)
+      .set({ ...body.data, updated_at: new Date() })
+      .where(eq(users.id, req.user.sub));
+    return { ok: true };
   });
 
   // ---- Phone + OTP (dev stub, not used by the app yet) ---------------------------------

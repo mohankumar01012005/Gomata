@@ -4,7 +4,10 @@ import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { pingDb, type Db } from './db/client.js';
 import { isDev, type Env } from './env.js';
 import { authRoutes } from './routes/auth.js';
+import { diskStorage, type MediaStorage } from './media/storage.js';
+import { farmRoutes } from './routes/farm.js';
 import { healthRoutes } from './routes/health.js';
+import { mediaRoutes } from './routes/media.js';
 import { syncRoutes } from './routes/sync.js';
 
 export interface JwtUser {
@@ -35,11 +38,13 @@ export interface BuildAppOptions {
   /** Override the DB health check (used in tests). */
   ping?: () => Promise<void>;
   logger?: boolean;
+  /** Override where photos are kept (used in tests). */
+  media?: MediaStorage;
 }
 
 const DEV_JWT_SECRET = 'dev-only-insecure-secret-change-me-dev-only-insecure';
 
-export async function buildApp({ env, db, ping, logger = true }: BuildAppOptions) {
+export async function buildApp({ env, db, ping, logger = true, media }: BuildAppOptions) {
   const app = Fastify({
     logger: logger
       ? isDev(env)
@@ -84,6 +89,11 @@ export async function buildApp({ env, db, ping, logger = true }: BuildAppOptions
   await app.register(healthRoutes);
   await app.register(authRoutes, { prefix: '/auth' });
   await app.register(syncRoutes, { prefix: '/sync' });
+  await app.register(farmRoutes, { prefix: '/farm' });
+
+  const mediaDir = env.MEDIA_DIR || (isDev(env) ? 'uploads' : '');
+  if (!media && !mediaDir) app.log.warn('MEDIA_DIR is empty: photos cannot be uploaded');
+  await app.register(mediaRoutes(media ?? (mediaDir ? diskStorage(mediaDir) : null)), { prefix: '/media' });
 
   return app;
 }

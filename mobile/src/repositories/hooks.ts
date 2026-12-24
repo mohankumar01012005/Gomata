@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 import { queryClient } from '@/api/queryClient';
 import { showToast } from '@/components/Toast';
 import { useAppStore } from '@/store/appStore';
+import { syncSoon } from '@/sync/soon';
 import { todayLocal } from '@/utils/id';
 import { repository } from './index';
 import type { Change, TableName, Tables } from './types';
@@ -72,6 +73,7 @@ export function useCommit() {
       try {
         const undo = await repository.commit(changes);
         await refreshTables(tables);
+        syncSoon();
         if (message) {
           showToast({
             message,
@@ -79,6 +81,7 @@ export function useCommit() {
             onUndo: () => {
               undo()
                 .then(() => refreshTables(tables))
+                .then(syncSoon)
                 .catch(() => showToast({ message: t('common.error'), tone: 'danger' }));
             },
           });
