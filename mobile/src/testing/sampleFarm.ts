@@ -4,7 +4,7 @@ import { GESTATION_DAYS } from '@/utils/breeding';
 
 export type Data = { [K in TableName]: Tables[K][] };
 
-export const emptyData = (): Data => ({
+const emptyData = (): Data => ({
   animals: [],
   milk_entries: [],
   feed_types: [],
@@ -20,9 +20,6 @@ export const emptyData = (): Data => ({
   breeding_events: [],
   health_events: [],
   reminders: [],
-  listings: [],
-  chats: [],
-  messages: [],
 });
 
 /** Repeatable "random" number from 0 to 1, so the sample farm looks the same every time. */
@@ -32,7 +29,7 @@ const noise = (n: number) => {
 };
 const half = (n: number) => Math.round(n * 2) / 2;
 
-/** A small dairy farm near Karnal, with dates counted back from today. */
+/** A small dairy farm near Karnal for tests, with dates counted back from today. */
 export function buildSeed(): Data {
   const data = emptyData();
   const now = today();
@@ -44,7 +41,9 @@ export function buildSeed(): Data {
     const base: BaseRow = {
       id,
       farm_id: 'mock-farm',
-      created_at: stamp,
+      // The milk diary was written on its own days.
+      created_at:
+        table === 'milk_entries' ? `${(row as { date?: string }).date}T06:30:00.000Z` : stamp,
       updated_at: stamp,
       deleted_at: null,
     };
@@ -372,187 +371,6 @@ export function buildSeed(): Data {
   remind('vaccination', 'lakshmi', 12, 'FMD');
   remind('calving', 'kaveri', 73);
   remind('calving', 'bijli', 70);
-
-  // ---- Mandi
-  const curve = (avg: number, seed: number) =>
-    Array.from(
-      { length: 30 },
-      (_, i) => Math.round(avg * (0.93 + noise(seed + i) * 0.14) * 10) / 10,
-    );
-  const sell = (
-    row: Partial<Tables['listings']> & Pick<Tables['listings'], 'species' | 'price'>,
-    days: number,
-  ) =>
-    add(
-      'listings',
-      {
-        animal_id: null,
-        location: null,
-        description: null,
-        listing_type: 'general',
-        verified_at: null,
-        status: 'active',
-        mine: false,
-        breed: null,
-        age_months: null,
-        calvings: null,
-        pregnant: false,
-        milk_per_day: null,
-        seller_name: '',
-        seller_phone: '+919800000000',
-        distance_km: 0,
-        photos: [],
-        video: null,
-        daily_milk: [],
-        tracked_since: null,
-        vaccinations: [],
-        last_calving: null,
-        ...row,
-      },
-      days,
-    );
-  sell(
-    {
-      id: 'l1',
-      species: 'buffalo',
-      breed: 'Murrah',
-      price: 115000,
-      location: 'Nilokheri, Karnal',
-      distance_km: 12,
-      listing_type: 'verified',
-      verified_at: ago(2),
-      milk_per_day: 11.4,
-      age_months: 62,
-      calvings: 2,
-      seller_name: 'Harpal Singh',
-      daily_milk: curve(11.4, 1),
-      tracked_since: ago(74),
-      vaccinations: ['FMD', 'HS'],
-      last_calving: ago(70),
-      video: 'sample',
-      description: 'Calm buffalo, easy to milk by hand. Selling because I have less space.',
-    },
-    2,
-  );
-  sell(
-    {
-      id: 'l2',
-      species: 'cow',
-      breed: 'HF Cross',
-      price: 68000,
-      location: 'Gharaunda, Karnal',
-      distance_km: 18,
-      milk_per_day: 14,
-      age_months: 50,
-      calvings: 2,
-      seller_name: 'Suresh Kumar',
-      description: 'Gives good milk. Come and see.',
-    },
-    1,
-  );
-  sell(
-    {
-      id: 'l3',
-      species: 'cow',
-      breed: 'Sahiwal',
-      price: 82000,
-      location: 'Indri, Karnal',
-      distance_km: 24,
-      listing_type: 'verified',
-      verified_at: ago(5),
-      milk_per_day: 9.2,
-      age_months: 55,
-      calvings: 2,
-      pregnant: true,
-      seller_name: 'Kamla Devi',
-      daily_milk: curve(9.2, 60),
-      tracked_since: ago(120),
-      vaccinations: ['FMD', 'BQ'],
-      last_calving: ago(230),
-      video: 'sample',
-      description: 'Desi cow, 3 months pregnant.',
-    },
-    5,
-  );
-  sell(
-    {
-      id: 'l4',
-      species: 'goat',
-      breed: 'Jamunapari',
-      price: 14500,
-      location: 'Assandh, Karnal',
-      distance_km: 38,
-      milk_per_day: 2,
-      age_months: 22,
-      calvings: 1,
-      seller_name: 'Imran Khan',
-    },
-    3,
-  );
-  sell(
-    {
-      id: 'l5',
-      species: 'cow',
-      breed: 'Gir',
-      price: 75000,
-      location: 'Shahabad, Kurukshetra',
-      distance_km: 46,
-      age_months: 34,
-      calvings: 0,
-      pregnant: true,
-      seller_name: 'Ram Niwas',
-      description: 'First pregnancy, 6 months.',
-    },
-    8,
-  );
-  sell(
-    {
-      id: 'l6',
-      species: 'sheep',
-      breed: 'Marwari',
-      price: 9000,
-      location: 'Pundri, Kaithal',
-      distance_km: 52,
-      age_months: 18,
-      seller_name: 'Bhola Ram',
-    },
-    10,
-  );
-  sell(
-    {
-      id: 'mine1',
-      mine: true,
-      animal_id: 'moti',
-      species: 'buffalo',
-      breed: 'Murrah',
-      price: 88000,
-      location: 'Taraori, Karnal',
-      age_months: 92,
-      calvings: 4,
-      seller_name: 'Me',
-      description: 'Dry now, AI done.',
-    },
-    4,
-  );
-
-  const chat = (
-    id: string,
-    listing_id: string,
-    person_name: string,
-    unread: number,
-    texts: [boolean, string][],
-  ) => {
-    add('chats', { id, listing_id, person_name, unread });
-    texts.forEach(([mine, text]) => add('messages', { chat_id: id, mine, text }));
-  };
-  chat('c1', 'l1', 'Harpal Singh', 1, [
-    [true, 'Is it available?'],
-    [false, 'Yes, available. You can come any morning to see the milking.'],
-  ]);
-  chat('c2', 'mine1', 'Naresh', 0, [
-    [false, 'Final price?'],
-    [true, 'Rs 85,000 final.'],
-  ]);
 
   // Nothing in the sample is dated in the future by mistake.
   data.milk_entries = data.milk_entries.filter(e => daysBetween(e.date, now) >= 0);

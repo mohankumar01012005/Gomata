@@ -18,6 +18,11 @@ const REMINDER = '2d7e4b19-8c35-4f60-9a1b-7e5c3d2f1a66';
 export const reminderId = (ref: string, type: string, due: string, label: string | null): string =>
   uuidv5(`${ref}:${type}:${due}:${label ?? ''}`, REMINDER);
 
+const TAKEN_OVER = 'b7c1d0a4-3e52-4a7d-9c68-5f20e19a7d33';
+/** Rows of a bought animal get the same id each time the record is taken over. */
+export const takenOverId = (transferId: string, rowId: string): string =>
+  uuidv5(`${transferId}:${rowId}`, TAKEN_OVER);
+
 /** ISO-8601 timestamp used for created_at / updated_at / deleted_at. */
 export const nowIso = (): string => new Date().toISOString();
 

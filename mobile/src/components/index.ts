@@ -23,3 +23,5 @@ export * from './SyncStatus';
 export * from './Toast';
 export * from './WaitFor';
 export * from './UpiQr';
+export * from './Photo';
+export * from './VideoPlayer';

@@ -11,7 +11,10 @@ import { pipeline } from 'node:stream/promises';
 export interface MediaStorage {
   /** Saves everything or nothing. Throws when the stream fails. */
   put(key: string, data: Readable): Promise<void>;
-  get(key: string): Promise<{ stream: Readable; size: number } | null>;
+  /** The file, or only the bytes from `start` to `end` (both included). */
+  get(key: string, range?: { start: number; end: number }): Promise<Readable>;
+  /** Size in bytes, or null when there is no such file. */
+  size(key: string): Promise<number | null>;
 }
 
 /** A folder on the server itself. Fine for development; most cloud hosts wipe such a folder. */
@@ -31,9 +34,12 @@ export function diskStorage(root: string): MediaStorage {
         throw err;
       }
     },
-    async get(key) {
+    async get(key, range) {
+      return createReadStream(path(key), range);
+    },
+    async size(key) {
       const info = await stat(path(key)).catch(() => null);
-      return info?.isFile() ? { stream: createReadStream(path(key)), size: info.size } : null;
+      return info?.isFile() ? info.size : null;
     },
   };
 }

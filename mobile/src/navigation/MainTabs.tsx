@@ -8,6 +8,7 @@ import { AnimalsScreen } from '@/screens/animals/AnimalsScreen';
 import { KhataScreen } from '@/screens/khata/KhataScreen';
 import { MandiScreen } from '@/screens/mandi/MandiScreen';
 import { TodayScreen } from '@/screens/today/TodayScreen';
+import { useWaiting } from '@/mandi/hooks';
 import { colors, radius, touch } from '@/theme';
 import type { MainTabParamList } from './types';
 
@@ -46,6 +47,7 @@ const tabLabel = ({ focused, children }: { focused: boolean; children: string })
 export function MainTabs() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const waiting = useWaiting(); // new messages from buyers and sellers
 
   return (
     <Tab.Navigator
@@ -70,7 +72,15 @@ export function MainTabs() {
       <Tab.Screen name="Today" component={TodayScreen} options={{ title: t('tabs.today') }} />
       <Tab.Screen name="Animals" component={AnimalsScreen} options={{ title: t('tabs.animals') }} />
       <Tab.Screen name="Khata" component={KhataScreen} options={{ title: t('tabs.khata') }} />
-      <Tab.Screen name="Mandi" component={MandiScreen} options={{ title: t('tabs.mandi') }} />
+      <Tab.Screen
+        name="Mandi"
+        component={MandiScreen}
+        options={{
+          title: t('tabs.mandi'),
+          tabBarBadge: waiting || undefined,
+          tabBarBadgeStyle: { backgroundColor: colors.primary, color: colors.onPrimary },
+        }}
+      />
     </Tab.Navigator>
   );
 }

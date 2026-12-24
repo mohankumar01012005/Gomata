@@ -19,6 +19,11 @@ const TYPES = {
 } as const;
 type Ext = keyof typeof TYPES;
 const UPLOAD_TIMEOUT_MS = 120_000;
+/** A minute of video on slow village internet. */
+const VIDEO_TIMEOUT_MS = 15 * 60_000;
+/** The server takes no bigger ones. */
+export const MAX_VIDEO_BYTES = 60 * 1024 * 1024;
+type OnProgress = (part: number) => void;
 
 /** Uploaded photos that are still on this phone, so they also show without internet. */
 export const usePhotoFiles = create<{ files: Record<string, string> }>()(
@@ -43,11 +48,16 @@ export const remoteSource = (uri: string) => ({
 /** The file is gone from this phone (Android clears old temporary files). */
 export class PhotoGone extends Error {}
 
-function send(key: string, ext: Ext, uri: string): Promise<number> {
+function send(key: string, ext: Ext, uri: string, onProgress?: OnProgress): Promise<number> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('PUT', urlOf(key));
-    xhr.timeout = UPLOAD_TIMEOUT_MS;
+    xhr.timeout = ext === 'mp4' ? VIDEO_TIMEOUT_MS : UPLOAD_TIMEOUT_MS;
+    if (onProgress && xhr.upload) {
+      xhr.upload.onprogress = e => {
+        if (e.lengthComputable && e.total) onProgress(e.loaded / e.total);
+      };
+    }
     xhr.setRequestHeader('Content-Type', TYPES[ext]);
     xhr.setRequestHeader('Authorization', `Bearer ${getAppState().token ?? ''}`);
     xhr.onload = () => resolve(xhr.status);
@@ -62,14 +72,18 @@ function send(key: string, ext: Ext, uri: string): Promise<number> {
 }
 
 /** Uploads one file and returns the value to store in the row. */
-export async function uploadPhoto(farmId: string, uri: string): Promise<string> {
+export async function uploadPhoto(
+  farmId: string,
+  uri: string,
+  { video, onProgress }: { video?: boolean; onProgress?: OnProgress } = {},
+): Promise<string> {
   const guess = /\.(\w+)$/.exec(uri)?.[1]?.toLowerCase();
   const first: Ext = guess && guess in TYPES ? (guess as Ext) : 'jpg';
   // Same file, same name: sending it again after a lost answer makes no second copy.
   const id = uuidv5(uri, NAMES);
-  for (const ext of new Set<Ext>([first, 'jpg', 'png', 'webp'])) {
+  for (const ext of video ? (['mp4'] as const) : new Set<Ext>([first, 'jpg', 'png', 'webp'])) {
     const key = `${farmId}/${id}.${ext}`;
-    const status = await send(key, ext, uri);
+    const status = await send(key, ext, uri, onProgress);
     if (status === 415) continue; // the file is not what its name says
     if (status !== 201) throw new Error(`upload_${status}`);
     const stored = PREFIX + key;

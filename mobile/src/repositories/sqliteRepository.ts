@@ -16,36 +16,13 @@ import { feedCatchUp } from '@/utils/feed';
 import { laterThan, newId, nowIso, todayLocal } from '@/utils/id';
 import type { BaseRow, Change, TableName, Tables, Undo } from './types';
 
-/** Tables whose rows live in SQLite. The rest still come from the sample-data repository. */
-export const SQLITE_TABLES = [
-  'animals',
-  'feed_types',
-  'feed_plans',
-  'feed_stock_txns',
-  'milk_entries',
-  'breeding_events',
-  'health_events',
-  'transactions',
-  'udhaar',
-  'milk_customers',
-  'milk_deliveries',
-  'customer_payments',
-  'bills',
-  'dairy_payments',
-  'reminders',
-] as const;
-export type SqliteTableName = (typeof SQLITE_TABLES)[number];
-
-export const isSqliteTable = (table: TableName): table is SqliteTableName =>
-  (SQLITE_TABLES as readonly string[]).includes(table);
-
 type FarmTable = SQLiteTable & {
   id: SQLiteColumn;
   farm_id: SQLiteColumn;
   deleted_at: SQLiteColumn;
 };
 
-const tableOf = (name: SqliteTableName) => syncTables[name] as unknown as FarmTable;
+const tableOf = (name: TableName) => syncTables[name] as unknown as FarmTable;
 
 /**
  * The farm new rows belong to. In a development build with the server off there is no farm
@@ -65,7 +42,7 @@ type Scalar = string | number | boolean | null;
 class SqliteRepository {
   private feed: { key: string; done: Promise<void> } | null = null;
 
-  async list<K extends SqliteTableName>(name: K): Promise<Tables[K][]> {
+  async list<K extends TableName>(name: K): Promise<Tables[K][]> {
     if (name === 'feed_stock_txns') await this.catchUpFeed();
     return this.rows(name);
   }
@@ -119,7 +96,7 @@ class SqliteRepository {
     if (statements.length) await this.run(statements);
   }
 
-  private async rows<K extends SqliteTableName>(name: K): Promise<Tables[K][]> {
+  private async rows<K extends TableName>(name: K): Promise<Tables[K][]> {
     const table = tableOf(name);
     const rows = await db
       .select()
@@ -129,7 +106,7 @@ class SqliteRepository {
   }
 
   /** Rows as they are now, to put back on undo. */
-  private async snapshot(name: SqliteTableName, ids: string[]): Promise<Map<string, BaseRow>> {
+  private async snapshot(name: TableName, ids: string[]): Promise<Map<string, BaseRow>> {
     if (!ids.length) return new Map();
     const table = tableOf(name);
     const rows = (await db.select().from(table).where(inArray(table.id, ids))) as BaseRow[];
@@ -145,16 +122,16 @@ class SqliteRepository {
     const now = nowIso();
     const farmId = currentFarmId();
     const before = new Map<string, BaseRow>();
-    for (const name of new Set(changes.map(c => c.table as SqliteTableName))) {
+    for (const name of new Set(changes.map(c => c.table))) {
       const ids = changes.flatMap(c =>
         c.table !== name ? [] : c.kind === 'update' ? [c.id] : c.row.id ? [c.row.id] : [],
       );
       for (const [id, row] of await this.snapshot(name, ids)) before.set(`${name}:${id}`, row);
     }
 
-    const done: { table: SqliteTableName; id: string; before: BaseRow | null }[] = [];
+    const done: { table: TableName; id: string; before: BaseRow | null }[] = [];
     const statements: Statement[] = changes.map(c => {
-      const name = c.table as SqliteTableName;
+      const name = c.table;
       const table = tableOf(name);
       if (c.kind === 'insert') {
         const id = c.row.id ?? newId();

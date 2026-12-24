@@ -7,6 +7,7 @@ import { authRoutes } from './routes/auth.js';
 import { diskStorage, type MediaStorage } from './media/storage.js';
 import { farmRoutes } from './routes/farm.js';
 import { healthRoutes } from './routes/health.js';
+import { mandiRoutes } from './routes/mandi.js';
 import { mediaRoutes } from './routes/media.js';
 import { syncRoutes } from './routes/sync.js';
 
@@ -93,7 +94,9 @@ export async function buildApp({ env, db, ping, logger = true, media }: BuildApp
 
   const mediaDir = env.MEDIA_DIR || (isDev(env) ? 'uploads' : '');
   if (!media && !mediaDir) app.log.warn('MEDIA_DIR is empty: photos cannot be uploaded');
-  await app.register(mediaRoutes(media ?? (mediaDir ? diskStorage(mediaDir) : null)), { prefix: '/media' });
+  const storage = media ?? (mediaDir ? diskStorage(mediaDir) : null);
+  await app.register(mediaRoutes(storage), { prefix: '/media' });
+  await app.register(mandiRoutes(storage), { prefix: '/mandi' });
 
   return app;
 }

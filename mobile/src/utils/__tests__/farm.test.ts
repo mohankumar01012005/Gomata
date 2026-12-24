@@ -1,4 +1,4 @@
-import { buildSeed } from '@/mocks/seed';
+import { buildSeed } from '@/testing/sampleFarm';
 import type {
   Animal,
   Customer,
@@ -163,8 +163,15 @@ describe('breeding dates', () => {
 });
 
 describe('milk records', () => {
-  const milk = (day: number, litres: number) =>
-    ({ ...base, id: String(day), animal_id: 'a', date: addDays(NOW, -day), litres } as MilkEntry);
+  const milk = (day: number, litres: number, late = 0) =>
+    ({
+      ...base,
+      id: String(day),
+      animal_id: 'a',
+      date: addDays(NOW, -day),
+      created_at: `${addDays(NOW, late - day)}T06:00:00.000Z`,
+      litres,
+    } as MilkEntry);
   const days = (n: number, skip: number[] = []) =>
     Array.from({ length: n }, (_, i) => i + 1)
       .filter(d => !skip.includes(d))
@@ -186,6 +193,18 @@ describe('milk records', () => {
       trackedSince: null,
       ready: false,
     });
+  });
+  it('does not count days that were filled in later than two days', () => {
+    const filled = (late: number) => days(30).map((_, i) => milk(i + 1, 10, late));
+    expect(eligibility('a', filled(2), vaccine, bred, NOW)).toMatchObject({ late: 0, ready: true });
+    expect(eligibility('a', filled(3), vaccine, bred, NOW)).toMatchObject({
+      days: 0,
+      late: 30,
+      ready: false,
+    });
+    // One late session on a day that was also written in time is fine.
+    const both = [...days(30), { ...milk(5, 4, 9), id: 'x' }];
+    expect(eligibility('a', both, vaccine, bred, NOW)).toMatchObject({ late: 0, average: 10 });
   });
   it('notices a real fall and ignores small changes', () => {
     const steady = days(10);

@@ -52,7 +52,8 @@ export type AppStackParamList = {
   CreateListing: { animalId?: string; listingId?: string } | undefined;
   MyListings: undefined;
   Chats: undefined;
-  Chat: { id: string };
+  /** An existing chat, or the listing to start one about. */
+  Chat: { id: string } | { listingId: string };
   // More
   More: undefined;
   Profile: undefined;

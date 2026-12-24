@@ -1,17 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import {
-  AppButton,
-  AppText,
-  Card,
-  DarkWidget,
-  Notice,
-  Row,
-  Screen,
-  showToast,
-  Stat,
-} from '@/components';
-import { mockRepository } from '@/mocks/mockRepository';
-import { refreshTables, usePendingCount } from '@/repositories/hooks';
+import { AppButton, AppText, DarkWidget, Notice, Row, Screen, showToast, Stat } from '@/components';
+import { usePendingCount } from '@/repositories/hooks';
 import { useAppStore } from '@/store/appStore';
 import { useConnection } from '@/store/connection';
 import { runSync } from '@/sync/run';
@@ -38,12 +27,6 @@ export function BackupScreen() {
         : { message: t('common.networkError'), tone: 'danger' },
     );
   };
-  const sample = async (withSample: boolean) => {
-    await mockRepository.reset(withSample);
-    await refreshTables();
-    showToast({ message: t('common.saved'), tone: 'success' });
-  };
-
   return (
     <Screen title={t('sync.title')} testID="backup-screen">
       <DarkWidget>
@@ -76,25 +59,6 @@ export function BackupScreen() {
         onPress={() => sync()}
       />
       <AppText color="textSecondary">{t('sync.explain')}</AppText>
-      {__DEV__ ? (
-        <Card>
-          <AppText variant="subheading">{t('dev.title')}</AppText>
-          <AppText variant="caption">{t('dev.text')}</AppText>
-          <AppButton
-            variant="secondary"
-            compact
-            label={t('dev.load')}
-            onPress={() => sample(true)}
-          />
-          <AppButton
-            testID="dev-clear"
-            variant="secondary"
-            compact
-            label={t('dev.clear')}
-            onPress={() => sample(false)}
-          />
-        </Card>
-      ) : null}
     </Screen>
   );
 }

@@ -43,10 +43,15 @@ const tap = (id: string) =>
     if (!button) throw new Error(`No button ${id}`);
     button.props.onPress();
   });
-const settle = () =>
-  act(async () => {
-    for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r));
-  });
+/** Waits until nothing is loading. The query library tells the screens through a timer. */
+const settle = async () => {
+  for (let quiet = 0; quiet < 3; ) {
+    await act(async () => {
+      await new Promise(r => setTimeout(r, 5));
+    });
+    quiet = queryClient.isFetching() ? 0 : quiet + 1;
+  }
+};
 const save = async (...changes: Change[]) => {
   await repo.commit(changes);
   await act(async () => {

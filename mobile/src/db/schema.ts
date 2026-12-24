@@ -261,6 +261,8 @@ export const reminders = sqliteTable(
   ],
 );
 
+// Not used: listings live only on the server, because they are for everybody (src/api/mandi.ts).
+// The two empty tables stay, so no migration is needed on phones that already have them.
 export const listings = sqliteTable(
   'listings',
   {
@@ -330,8 +332,6 @@ export const syncTables = {
   breeding_events: breedingEvents,
   health_events: healthEvents,
   reminders,
-  listings,
-  listing_media: listingMedia,
 } as const;
 
 export type SyncTableName = keyof typeof syncTables;

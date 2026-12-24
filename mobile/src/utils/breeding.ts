@@ -74,7 +74,13 @@ export const expectedCalving = (animal: Animal, events: BreedingEvent[]): string
     events.filter(e => e.animal_id === animal.id),
   ).find(p => p.type === 'calving')?.due ?? null;
 
-function planChanges(animal: Animal, events: Event[], reminders: Reminder[], today: string) {
+/** Makes the open reminders of an animal follow its breeding records. */
+export function breedingReminders(
+  animal: Animal,
+  events: Event[],
+  reminders: Reminder[],
+  today: string,
+) {
   // Dates that passed before the record was written are of no use as a reminder.
   const plan = isActive(animal) ? breedingPlan(animal.species, events) : [];
   const open = (p: Planned) =>
@@ -125,7 +131,7 @@ export function addBreeding(
       expected_date:
         input.type === 'ai' ? addDays(input.date, GESTATION_DAYS[animal.species]) : null,
     }),
-    ...planChanges(animal, [...mine, event], reminders, today),
+    ...breedingReminders(animal, [...mine, event], reminders, today),
   ];
   // An old record written late must not change what the animal is now.
   const status = mine.some(e => e.date > input.date) ? null : statusAfter(animal, event);
@@ -162,5 +168,5 @@ export function removeBreeding(
   today: string,
 ): Change[] {
   const left = events.filter(e => e.animal_id === animal.id && e.id !== id);
-  return [remove('breeding_events', id), ...planChanges(animal, left, reminders, today)];
+  return [remove('breeding_events', id), ...breedingReminders(animal, left, reminders, today)];
 }

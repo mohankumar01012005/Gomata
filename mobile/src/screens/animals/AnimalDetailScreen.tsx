@@ -27,11 +27,13 @@ import {
   Tag,
   type IconName,
 } from '@/components';
+import { useMyListings } from '@/mandi/hooks';
+import { sellAnimal } from '@/mandi/sale';
 import type { AppStackParamList } from '@/navigation/types';
 import { useNav } from '@/navigation/useNav';
 import { useAnimalName, useFarmProfit } from '@/repositories/farm';
 import { useCommit, useRows } from '@/repositories/hooks';
-import { insert, remove, update, type Animal, type Change } from '@/repositories/types';
+import { remove, update, type Animal, type Change } from '@/repositories/types';
 import { EligibilityCard } from '@/screens/mandi/EligibilityCard';
 import { MoneySummary } from '@/screens/khata/MoneySummary';
 import { ReminderRow } from '@/screens/more/ReminderRow';
@@ -126,7 +128,7 @@ function Overview({ animal }: { animal: Animal }) {
   const nav = useNav();
   const { milk, breeding, health } = useAnimalData(animal);
   const reminders = useRows('reminders').rows;
-  const listings = useRows('listings').rows;
+  const listings = useMyListings().data?.listings ?? [];
   const animalName = useAnimalName();
   const now = today();
   const active = isActive(animal);
@@ -230,7 +232,6 @@ function GoneActions({ animal }: { animal: Animal }) {
   const commit = useCommit();
   const animalName = useAnimalName();
   const reminders = useRows('reminders').rows;
-  const listings = useRows('listings').rows;
   const [asking, setAsking] = useState<'sold' | 'dead' | 'delete' | null>(null);
   const [price, setPrice] = useState('');
   const name = animalName(animal);
@@ -249,28 +250,18 @@ function GoneActions({ animal }: { animal: Animal }) {
   }
   const confirm = async () => {
     if (!asking) return;
-    const changes: Change[] = [
-      ...reminders
-        .filter(r => r.ref_id === animal.id && !r.done)
-        .map(r => remove('reminders', r.id)),
-      ...listings
-        .filter(l => l.animal_id === animal.id && l.status === 'active')
-        .map(l => update('listings', l.id, { status: asking === 'sold' ? 'sold' : 'removed' })),
-    ];
-    if (asking === 'delete') changes.push(remove('animals', animal.id));
-    else changes.push(update('animals', animal.id, { status: asking }));
-    if (asking === 'sold' && toNumber(price)) {
-      changes.push(
-        insert('transactions', {
-          type: 'income',
-          category: 'animal_sale',
-          amount: toNumber(price),
-          date: today(),
-          animal_id: animal.id,
-          note: name,
-        }),
-      );
-    }
+    // If it is listed in Mandi, the server closes that listing when this syncs.
+    const changes: Change[] =
+      asking === 'sold'
+        ? sellAnimal(animal, toNumber(price), reminders, name, today())
+        : [
+            ...reminders
+              .filter(r => r.ref_id === animal.id && !r.done)
+              .map(r => remove('reminders', r.id)),
+            asking === 'delete'
+              ? remove('animals', animal.id)
+              : update('animals', animal.id, { status: asking }),
+          ];
     if (await commit(changes, t(`animals.done_${asking}`, { name }))) nav.goBack();
   };
   return (

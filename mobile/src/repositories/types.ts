@@ -11,9 +11,7 @@ export interface BaseRow {
   deleted_at: string | null;
 }
 
-// Rows have the same snake_case names as the SQLite tables in src/db/schema.ts, so an
-// op-sqlite repository can return them as they are. Fields marked "NEW" are needed by the
-// Phase 1 screens but are not in the database schema yet.
+// Rows are exactly what is in the SQLite tables (src/db/schema.ts), with the same names.
 export type Animal = typeof schema.animals.$inferSelect;
 export type MilkEntry = typeof schema.milkEntries.$inferSelect;
 export type FeedType = typeof schema.feedTypes.$inferSelect;
@@ -43,38 +41,6 @@ export type Reminder = Omit<typeof schema.reminders.$inferSelect, 'type'> & {
   type: ReminderType;
 };
 
-export type Listing = typeof schema.listings.$inferSelect & {
-  // NEW: all of these
-  mine: boolean;
-  breed: string | null;
-  age_months: number | null;
-  calvings: number | null;
-  pregnant: boolean;
-  milk_per_day: number | null;
-  seller_name: string;
-  seller_phone: string;
-  distance_km: number;
-  photos: string[];
-  video: string | null;
-  /** Proof shown on verified listings: litres per day for the last 30 days. */
-  daily_milk: number[];
-  tracked_since: string | null;
-  vaccinations: string[];
-  last_calving: string | null;
-};
-
-// NEW tables
-export interface Chat extends BaseRow {
-  listing_id: string;
-  person_name: string;
-  unread: number;
-}
-export interface Message extends BaseRow {
-  chat_id: string;
-  mine: boolean;
-  text: string;
-}
-
 export interface Tables {
   animals: Animal;
   milk_entries: MilkEntry;
@@ -91,9 +57,6 @@ export interface Tables {
   breeding_events: BreedingEvent;
   health_events: HealthEvent;
   reminders: Reminder;
-  listings: Listing;
-  chats: Chat;
-  messages: Message;
 }
 export type TableName = keyof Tables;
 
@@ -107,10 +70,7 @@ export type Change =
 /** Puts back exactly what a commit changed. */
 export type Undo = () => Promise<void>;
 
-/**
- * Everything the screens know about storage. The mock keeps rows in memory; an op-sqlite
- * version implements the same methods and is swapped in repositories/index.ts.
- */
+/** Everything the screens know about storage. Mandi is not here: it lives on the server. */
 export interface FarmRepository {
   /** All rows that are not deleted. */
   list<K extends TableName>(table: K): Promise<Tables[K][]>;

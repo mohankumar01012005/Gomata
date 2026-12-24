@@ -9,6 +9,7 @@ import type {
   Transaction,
 } from '@/repositories/types';
 import { addDays } from './date';
+import { todayLocal } from './id';
 import { feedCostOfAnimal } from './feed';
 
 export { isActive } from './feed';
@@ -58,11 +59,15 @@ export function milkDrop(entries: MilkEntry[], animalId: string, today: string):
 
 export const TRACK_DAYS = 30;
 export const MISSED_ALLOWED = 2;
+/** An entry written later than this after its day is not proof. Same rule as on the server. */
+export const LATE_DAYS = 2;
 
 export interface Eligibility {
   /** Days with a milk record inside the last 30 days. */
   days: number;
   missed: number;
+  /** Days in the window that do not count, because they were filled in too late. */
+  late: number;
   average: number;
   trackedSince: string | null;
   milkOk: boolean;
@@ -72,6 +77,13 @@ export interface Eligibility {
   ready: boolean;
 }
 
+const writtenLate = (e: MilkEntry) =>
+  todayLocal(new Date(e.created_at)) > addDays(e.date, LATE_DAYS);
+
+/**
+ * How far an animal is from the tick. The server decides with the same rules
+ * (server/src/mandi/verify.ts); this shows the farmer what is still missing.
+ */
 export function eligibility(
   animalId: string,
   milk: MilkEntry[],
@@ -79,7 +91,8 @@ export function eligibility(
   breeding: BreedingEvent[],
   today: string,
 ): Eligibility {
-  const mine = milk.filter(e => e.animal_id === animalId);
+  const all = milk.filter(e => e.animal_id === animalId);
+  const mine = all.filter(e => !writtenLate(e));
   const trackedSince = mine.map(e => e.date).sort()[0] ?? null;
   // The 30 days that end yesterday: today's milk may not be entered yet.
   const to = addDays(today, -1);
@@ -87,6 +100,10 @@ export function eligibility(
   const from = trackedSince && trackedSince > windowStart ? trackedSince : windowStart;
   const window = trackedSince && from <= to ? dailyLitres(mine, from, to) : [];
   const days = window.filter(d => d.litres > 0).length;
+  const proven = new Set(mine.map(e => e.date));
+  const late = new Set(
+    between(all, windowStart, to).flatMap(e => (proven.has(e.date) ? [] : [e.date])),
+  ).size;
   const missed = window.length - days;
   const milkOk = window.length >= TRACK_DAYS && missed <= MISSED_ALLOWED;
   const vaccineOk = health.some(h => h.animal_id === animalId && h.type === 'vaccination');
@@ -94,6 +111,7 @@ export function eligibility(
   return {
     days,
     missed,
+    late,
     average: averageLitres(mine, from, to),
     trackedSince,
     milkOk,

@@ -1,5 +1,6 @@
 /**
- * Photos and videos of a farm. Only people on that farm can add or see them.
+ * Photos and videos of a farm. Only people on that farm can add them. They can also see them, and
+ * so can everybody who is logged in once a file is part of a listing in Mandi.
  *
  * PUT /media/<farm id>/<uuid>.<jpg|png|webp|mp4>   the raw file as body
  * GET /media/<farm id>/<uuid>.<ext>
@@ -8,7 +9,9 @@
  */
 import { PassThrough, Transform, type Readable } from 'node:stream';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
+import { and, eq, isNull, ne } from 'drizzle-orm';
 import { z } from 'zod';
+import { listingMedia, listings } from '../db/schema.js';
 import { farmIdsOf } from '../farm.js';
 import type { MediaStorage } from '../media/storage.js';
 
@@ -60,6 +63,15 @@ function guard(kind: Kind): Transform {
   });
 }
 
+/** "bytes=100-" or "bytes=100-199". Video players ask for parts of a file. */
+export function parseRange(header: string | undefined, size: number): { start: number; end: number } | null {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header ?? '');
+  if (!m || (!m[1] && !m[2])) return null;
+  const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+  const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+  return start <= end ? { start, end } : null;
+}
+
 export const mediaRoutes =
   (storage: MediaStorage | null): FastifyPluginAsync =>
   async app => {
@@ -68,16 +80,36 @@ export const mediaRoutes =
     app.removeAllContentTypeParsers();
     app.addContentTypeParser('*', (_req, body, done) => done(null, body));
 
+    const inListing = async (url: string) =>
+      (
+        await app
+          .requireDb()
+          .select({ id: listingMedia.id })
+          .from(listingMedia)
+          .innerJoin(listings, eq(listings.id, listingMedia.listing_id))
+          .where(
+            and(
+              eq(listingMedia.url, url),
+              isNull(listingMedia.deleted_at),
+              isNull(listings.deleted_at),
+              ne(listings.status, 'removed'),
+            ),
+          )
+          .limit(1)
+      ).length > 0;
+
     const keyFor = async (req: FastifyRequest) => {
       const p = Params.safeParse(req.params);
       if (!p.success) return { ok: false, status: 400, error: 'invalid_name' } as const;
       if (!storage) return { ok: false, status: 503, error: 'media_not_configured' } as const;
-      if (!(await farmIdsOf(app.requireDb(), req.user.sub)).includes(p.data.farm)) {
+      const key = `${p.data.farm}/${p.data.file}`;
+      const member = (await farmIdsOf(app.requireDb(), req.user.sub)).includes(p.data.farm);
+      if (!member && !(req.method !== 'PUT' && (await inListing(`media:${key}`)))) {
         return { ok: false, status: 403, error: 'farm_forbidden' } as const;
       }
       return {
         ok: true,
-        key: `${p.data.farm}/${p.data.file}`,
+        key,
         kind: p.data.file.split('.')[1] as Kind,
         storage,
       } as const;
@@ -108,13 +140,16 @@ export const mediaRoutes =
     app.get('/:farm/:file', async (req, reply) => {
       const found = await keyFor(req);
       if (!found.ok) return reply.code(found.status).send({ error: found.error });
-      const file = await found.storage.get(found.key);
-      if (!file) return reply.code(404).send({ error: 'not_found' });
+      const size = await found.storage.size(found.key);
+      if (size === null) return reply.code(404).send({ error: 'not_found' });
+      const range = parseRange(req.headers.range, size);
+      if (range) reply.code(206).header('content-range', `bytes ${range.start}-${range.end}/${size}`);
       return reply
+        .header('accept-ranges', 'bytes')
         .type(KINDS[found.kind].type)
-        .header('content-length', file.size)
+        .header('content-length', range ? range.end - range.start + 1 : size)
         .header('cache-control', 'private, max-age=31536000, immutable')
         .header('x-content-type-options', 'nosniff')
-        .send(file.stream);
+        .send(await found.storage.get(found.key, range ?? undefined));
     });
   };

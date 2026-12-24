@@ -36,6 +36,13 @@
       "when": 1798089311125,
       "tag": "0004_family_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798091576359,
+      "tag": "0005_mandi",
+      "breakpoints": true
     }
   ]
 }

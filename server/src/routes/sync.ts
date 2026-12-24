@@ -20,6 +20,7 @@ import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { nextSeq, syncTables, type SyncTableName } from '../db/schema.js';
 import { farmIdsOf } from '../farm.js';
+import { refreshFarm } from '../mandi/listings.js';
 
 const MAX_ROWS_PER_TABLE = 500;
 const PULL_LIMIT_PER_TABLE = 1000;
@@ -136,6 +137,11 @@ export const syncRoutes: FastifyPluginAsync = async app => {
       }
     }
 
+    // New records can give a listing its tick back or take it away, and a sold animal is no
+    // longer for sale. The records are saved either way.
+    if (applied.animals || applied.milk_entries || applied.health_events || applied.breeding_events) {
+      await refreshFarm(db, [...farmIds]).catch(err => req.log.error({ err }, 'listing refresh failed'));
+    }
     return { ok: rejected.length === 0, applied, rejected };
   });
 

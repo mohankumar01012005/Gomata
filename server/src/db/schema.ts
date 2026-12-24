@@ -343,19 +343,52 @@ export const reminders = pgTable('reminders', {
 ]);
 
 // ---------- mandi (marketplace) ----------
+// These tables are not synced: everybody sees listings of other farms, and only the server may
+// say that one is verified. The app uses the /mandi routes.
+/** What buyers see of the records behind a verified listing. */
+export interface ListingProof {
+  average: number;
+  /** Litres of each of the 30 days, oldest first. */
+  daily: number[];
+  tracked_since: string | null;
+  vaccinations: string[];
+}
+
 export const listings = pgTable('listings', {
   ...farmOwned(),
   animal_id: uuid('animal_id').references(() => animals.id, { onDelete: 'set null' }),
   species: speciesEnum('species').notNull(),
   price: money('price').notNull(),
-  location: text('location'),
+  location: text('location'), // village
+  district: text('district'),
   description: text('description'),
+  /** What the seller asked for. Buyers see a tick only while `tick_lost` is empty as well. */
   listing_type: listingTypeEnum('listing_type').notNull().default('general'),
   verified_at: ts('verified_at'),
+  /** Why the tick is away: 'tracking', 'records' or 'reports'. */
+  tick_lost: text('tick_lost'),
+  /** Day (India) the records were last checked. */
+  checked_on: date('checked_on'),
+  proof: jsonb('proof').$type<ListingProof>(),
   status: listingStatusEnum('status').notNull().default('active'),
+  /** Taken out of the market after many reports, until somebody has looked at it. */
+  hidden: boolean('hidden').notNull().default(false),
+  sold_at: ts('sold_at'),
+  // Copied from the animal's record, so buyers never read another farm's tables.
+  breed: text('breed'),
+  age_months: integer('age_months'),
+  calvings: integer('calvings'),
+  last_calving: date('last_calving'),
+  pregnant: boolean('pregnant').notNull().default(false),
+  milk_per_day: qty('milk_per_day'),
+  seller_name: text('seller_name'),
+  seller_phone: text('seller_phone'),
 }, t => [
   index('listings_farm_seq_idx').on(t.farm_id, t.seq),
   index('listings_status_species_idx').on(t.status, t.species),
+  // One animal cannot be for sale twice.
+  uniqueIndex('listings_animal_active_uq').on(t.animal_id)
+    .where(sql`${t.status} = 'active' and ${t.deleted_at} is null`),
 ]);
 
 export const listingMedia = pgTable('listing_media', {
@@ -363,9 +396,65 @@ export const listingMedia = pgTable('listing_media', {
   listing_id: uuid('listing_id').notNull().references(() => listings.id, { onDelete: 'cascade' }),
   url: text('url').notNull(),
   type: mediaTypeEnum('type').notNull().default('photo'),
+  position: integer('position').notNull().default(0),
 }, t => [
   index('listing_media_farm_seq_idx').on(t.farm_id, t.seq),
   index('listing_media_listing_idx').on(t.listing_id),
+  index('listing_media_url_idx').on(t.url),
+]);
+
+/** One buyer and one listing. Everybody on the seller's farm can answer. */
+export const chats = pgTable('chats', {
+  id: uuid('id').primaryKey(),
+  listing_id: uuid('listing_id').notNull().references(() => listings.id, { onDelete: 'cascade' }),
+  seller_farm_id: uuid('seller_farm_id').notNull().references(() => farms.id, { onDelete: 'cascade' }),
+  buyer_id: uuid('buyer_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  buyer_read_at: ts('buyer_read_at'),
+  seller_read_at: ts('seller_read_at'),
+  last_message_at: ts('last_message_at').notNull().defaultNow(),
+  created_at: ts('created_at').notNull().defaultNow(),
+}, t => [
+  uniqueIndex('chats_listing_buyer_uq').on(t.listing_id, t.buyer_id),
+  index('chats_buyer_idx').on(t.buyer_id, t.last_message_at),
+  index('chats_seller_idx').on(t.seller_farm_id, t.last_message_at),
+]);
+
+export const chatMessages = pgTable('chat_messages', {
+  id: uuid('id').primaryKey(), // chosen by the phone, so sending again makes no second message
+  chat_id: uuid('chat_id').notNull().references(() => chats.id, { onDelete: 'cascade' }),
+  sender_id: uuid('sender_id').references(() => users.id, { onDelete: 'set null' }),
+  from_seller: boolean('from_seller').notNull(),
+  text: text('text').notNull(),
+  created_at: ts('created_at').notNull().defaultNow(),
+}, t => [index('chat_messages_chat_idx').on(t.chat_id, t.created_at)]);
+
+export const listingReports = pgTable('listing_reports', {
+  id: uuid('id').primaryKey(),
+  listing_id: uuid('listing_id').notNull().references(() => listings.id, { onDelete: 'cascade' }),
+  // Kept apart from the listing, so posting the same animal again does not wipe its reports.
+  animal_id: uuid('animal_id').references(() => animals.id, { onDelete: 'set null' }),
+  reporter_id: uuid('reporter_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  reason: text('reason').notNull(),
+  created_at: ts('created_at').notNull().defaultNow(),
+}, t => [
+  uniqueIndex('listing_reports_listing_user_uq').on(t.listing_id, t.reporter_id),
+  index('listing_reports_animal_idx').on(t.animal_id),
+]);
+
+/** The seller hands the animal's record to the buyer, who then takes it into their own farm. */
+export const animalTransfers = pgTable('animal_transfers', {
+  id: uuid('id').primaryKey(),
+  listing_id: uuid('listing_id').notNull().references(() => listings.id, { onDelete: 'cascade' }),
+  animal_id: uuid('animal_id').notNull().references(() => animals.id, { onDelete: 'cascade' }),
+  to_user_id: uuid('to_user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  price: money('price').notNull(),
+  /** 'offered', 'accepted' or 'declined' */
+  status: text('status').notNull().default('offered'),
+  to_farm_id: uuid('to_farm_id').references(() => farms.id, { onDelete: 'set null' }),
+  ...timestamps,
+}, t => [
+  uniqueIndex('animal_transfers_listing_uq').on(t.listing_id),
+  index('animal_transfers_to_idx').on(t.to_user_id, t.status),
 ]);
 
 /**
@@ -388,8 +477,6 @@ export const syncTables = {
   breeding_events: breedingEvents,
   health_events: healthEvents,
   reminders,
-  listings,
-  listing_media: listingMedia,
 } as const;
 
 export type SyncTableName = keyof typeof syncTables;

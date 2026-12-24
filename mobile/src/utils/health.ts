@@ -138,7 +138,8 @@ export function healthPlan(doses: Dose[]): Planned[] {
   );
 }
 
-const planChanges = (animal: Animal, doses: Dose[], reminders: Reminder[]) =>
+/** Makes the open reminders of an animal follow its doses. */
+export const healthReminders = (animal: Animal, doses: Dose[], reminders: Reminder[]) =>
   reminderChanges(
     animal.id,
     HEALTH_REMINDERS,
@@ -169,7 +170,7 @@ export function addHealth(
   const mine = health.filter(h => h.animal_id === animal.id);
   return [
     insert('health_events', { ...event, animal_id: animal.id, withdrawal_until: null }),
-    ...planChanges(animal, [...mine, event], reminders),
+    ...healthReminders(animal, [...mine, event], reminders),
   ];
 }
 
@@ -181,7 +182,7 @@ export function removeHealth(
   reminders: Reminder[],
 ): Change[] {
   const left = health.filter(h => h.animal_id === animal.id && h.id !== id);
-  return [remove('health_events', id), ...planChanges(animal, left, reminders)];
+  return [remove('health_events', id), ...healthReminders(animal, left, reminders)];
 }
 
 /** One vaccine for many animals, as on a vaccination camp day. */

@@ -6,6 +6,7 @@ import {
   type ImagePickerResponse,
 } from 'react-native-image-picker';
 import { useTranslation } from 'react-i18next';
+import { MAX_VIDEO_BYTES } from '@/media/photos';
 import { colors, radius, spacing } from '@/theme';
 import { AppButton } from './AppButton';
 import { AppText } from './AppText';
@@ -44,6 +45,10 @@ export function PhotoPicker({
           ? await launchCamera(options)
           : await launchImageLibrary({ ...options, selectionLimit: max - uris.length });
       if (result.errorCode) throw new Error(result.errorCode);
+      if (video && result.assets?.some(a => (a.fileSize ?? 0) > MAX_VIDEO_BYTES)) {
+        showToast({ message: t('common.videoTooBig'), tone: 'danger' });
+        return;
+      }
       const added = (result.assets ?? []).flatMap(a => (a.uri ? [a.uri] : []));
       if (added.length) onChange([...uris, ...added].slice(0, max));
     } catch {
