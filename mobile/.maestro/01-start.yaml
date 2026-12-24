@@ -16,12 +16,13 @@ name: start
 - waitForAnimationToEnd
 - tapOn: { id: 'name-input' }
 - inputText: 'Ramesh'
-- tapOn: { id: 'email-input' }
+# The "next" key of the keyboard, because the keyboard covers the fields below.
+- pressKey: Enter
 - evalScript: ${output.email = 'farmer' + Date.now() + '@example.com'}
 - inputText: ${output.email}
-- tapOn: { id: 'password-input' }
+- pressKey: Enter
 - inputText: 'gaushala-2026'
-- tapOn: { id: 'signup-button' }
+- pressKey: Enter
 - extendedWaitUntil:
     visible: { id: 'farm-setup-screen' }
     timeout: 20000

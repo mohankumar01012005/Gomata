@@ -1,4 +1,4 @@
-import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
+import { ActivityIndicator, Keyboard, Pressable, StyleSheet } from 'react-native';
 import { colors, fontSizes, radius, spacing, touch, type ColorName } from '@/theme';
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
@@ -43,7 +43,11 @@ export function AppButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: inactive, busy: !!loading }}
-      onPress={onPress}
+      onPress={() => {
+        // Otherwise the keyboard can hide what comes next, such as why a password was refused.
+        Keyboard.dismiss();
+        onPress();
+      }}
       disabled={inactive}
       style={({ pressed }) => [
         styles.base,

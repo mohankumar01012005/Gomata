@@ -10,12 +10,16 @@ name: account
 - tapOn: { id: 'open-delete-account' }
 - tapOn: { id: 'delete-password' }
 - inputText: 'wrong-password'
+- scrollUntilVisible:
+    element: { id: 'delete-account' }
 - tapOn: { id: 'delete-account' }
 - tapOn: { id: 'confirm-button' }
 - assertVisible: 'This password is wrong.'
 - tapOn: { id: 'delete-password' }
 - eraseText: 30
 - inputText: 'gaushala-2026'
+- scrollUntilVisible:
+    element: { id: 'delete-account' }
 - tapOn: { id: 'delete-account' }
 - tapOn: { id: 'confirm-button' }
 - extendedWaitUntil:
