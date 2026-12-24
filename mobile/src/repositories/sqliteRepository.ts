@@ -96,12 +96,22 @@ class SqliteRepository {
     if (statements.length) await this.run(statements);
   }
 
-  private async rows<K extends TableName>(name: K): Promise<Tables[K][]> {
+  find<K extends TableName>(name: K, ids: string[]): Promise<Tables[K][]> {
+    return this.rows(name, ids);
+  }
+
+  private async rows<K extends TableName>(name: K, ids?: string[]): Promise<Tables[K][]> {
     const table = tableOf(name);
     const rows = await db
       .select()
       .from(table)
-      .where(and(eq(table.farm_id, currentFarmId()), isNull(table.deleted_at)));
+      .where(
+        and(
+          eq(table.farm_id, currentFarmId()),
+          isNull(table.deleted_at),
+          ids && inArray(table.id, ids),
+        ),
+      );
     return rows as unknown as Tables[K][];
   }
 

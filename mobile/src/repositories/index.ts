@@ -8,6 +8,10 @@ class FarmDataRepository implements FarmRepository {
     return sqliteRepository.list(table);
   }
 
+  find<K extends TableName>(table: K, ids: string[]): Promise<Tables[K][]> {
+    return sqliteRepository.find(table, ids);
+  }
+
   commit(changes: Change[]): Promise<Undo> {
     return sqliteRepository.commit(changes);
   }

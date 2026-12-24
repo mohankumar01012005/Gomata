@@ -56,6 +56,14 @@ export interface SyncResult {
   movedTo: SessionFarm | null;
 }
 
+/** Tables with rows on this phone that a sync changed, until the screens have read them. */
+const touched = new Set<SyncTableName>();
+export function takeTouched(): SyncTableName[] {
+  const names = [...touched];
+  touched.clear();
+  return names;
+}
+
 const tableEntries = () => Object.entries(syncTables) as unknown as [SyncTableName, SyncedTable][];
 
 async function inTransaction(statements: Statement[]): Promise<void> {
@@ -78,6 +86,7 @@ async function refreshSession(): Promise<SessionFarm | null> {
 
 /** Takes the rows of a farm we no longer belong to off this phone. */
 export async function forgetFarm(farmId: string): Promise<void> {
+  tableEntries().forEach(([name]) => touched.add(name));
   await inTransaction([
     ...tableEntries().map(([name]) => ({
       sql: `DELETE FROM "${name}" WHERE farm_id = ?`,
@@ -145,6 +154,7 @@ async function uploadPhotos(farmId: string): Promise<number> {
       .update(animals)
       .set({ photo_url: stored, updated_at: laterThan(updated_at) })
       .where(and(eq(animals.id, id), eq(animals.photo_url, uri)));
+    touched.add('animals');
   }
   return failed;
 }
@@ -152,7 +162,9 @@ async function uploadPhotos(farmId: string): Promise<number> {
 const isLocalPhoto = (row: Row) => typeof row.photo_url === 'string' && !isUploaded(row.photo_url);
 
 /** 4. Sends the outbox, parents before children. */
-async function push(farmId: string): Promise<{ pushed: number; rejected: number }> {
+async function push(
+  farmId: string,
+): Promise<{ pushed: number; rejected: number; sent: Map<string, string> }> {
   const todo: { name: SyncTableName; row: Row }[] = [];
   for (const [name, table] of tableEntries()) {
     const waiting = db
@@ -193,7 +205,8 @@ async function push(farmId: string): Promise<{ pushed: number; rejected: number 
   let refused = await send(todo);
   // A calf can be sent before its mother. The second time the mother is there.
   if (refused.length) refused = await send(refused);
-  return { pushed: todo.length - refused.length, rejected: refused.length };
+  const sent = new Map(todo.map(({ name, row }) => [`${name}:${row.id}`, row.updated_at]));
+  return { pushed: todo.length - refused.length, rejected: refused.length, sent };
 }
 
 /** SQL that makes local rows equal to the server's, except where ours is newer and unsent. */
@@ -230,8 +243,11 @@ function applyRows(name: SyncTableName, table: SyncedTable, rows: Row[]): Statem
   return statements;
 }
 
-/** 5. Every page is saved together with its cursor: all of it or nothing. */
-async function pull(farmId: string): Promise<number> {
+/**
+ * 5. Every page is saved together with its cursor: all of it or nothing.
+ * `sent`: what we just pushed comes back unchanged and is no news for the screens.
+ */
+async function pull(farmId: string, sent: Map<string, string>): Promise<number> {
   let cursor = Number((await kvGet(cursorKey(farmId))) ?? 0);
   let pulled = 0;
   for (let more = true; more; ) {
@@ -244,6 +260,9 @@ async function pull(farmId: string): Promise<number> {
       if (!rows?.length) continue;
       statements.push(...applyRows(name, table, rows));
       pulled += rows.length;
+      const same = (r: Row) =>
+        Date.parse(sent.get(`${name}:${r.id}`) ?? '') === Date.parse(r.updated_at);
+      if (!rows.every(same)) touched.add(name);
     }
     const put = 'INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)';
     await inTransaction([
@@ -269,8 +288,8 @@ export function syncNow(): Promise<SyncResult> {
     if (!farm) throw new Error('no_farm');
     await syncDetails(farm);
     const photosLeft = await uploadPhotos(farm.id);
-    const { pushed, rejected } = await push(farm.id);
-    const pulled = await pull(farm.id);
+    const { pushed, rejected, sent } = await push(farm.id);
+    const pulled = await pull(farm.id, sent);
     getAppState().setLastSyncAt(nowIso());
     return { pushed, pulled, rejected: rejected + photosLeft, movedTo };
   })().finally(() => {

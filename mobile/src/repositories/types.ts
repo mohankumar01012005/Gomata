@@ -74,6 +74,8 @@ export type Undo = () => Promise<void>;
 export interface FarmRepository {
   /** All rows that are not deleted. */
   list<K extends TableName>(table: K): Promise<Tables[K][]>;
+  /** These rows, without the deleted ones. */
+  find<K extends TableName>(table: K, ids: string[]): Promise<Tables[K][]>;
   /** Apply several changes together. Either all of them are saved or none. */
   commit(changes: Change[]): Promise<Undo>;
 }

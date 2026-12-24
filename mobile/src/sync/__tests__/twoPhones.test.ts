@@ -112,6 +112,40 @@ it('deletes on both phones, and undo brings it back on both', async () => {
   expect(await member.names()).toEqual(['Gauri', 'Radha']);
 });
 
+it('ends the same when one deletes an animal while the other edits it offline', async () => {
+  const { owner, member } = await family('Gauri', 'Radha');
+  const [gauri, radha] = await owner.animals();
+  const gone = (id: string) => ({
+    kind: 'update' as const,
+    table: 'animals' as const,
+    id,
+    patch: { deleted_at: new Date().toISOString() },
+  });
+  // Gauri: deleted first, edited later. Radha: edited first, deleted later.
+  await owner.save(gone(gauri!.id));
+  await member.save(rename(radha!.id, 'edited'));
+  await new Promise(r => setTimeout(r, 15));
+  await member.save(rename(gauri!.id, 'edited too'));
+  await owner.save(gone(radha!.id));
+  for (const phone of [owner, member, owner]) await phone.sync();
+  // The newest wins as a whole: the later edit keeps Gauri, the later delete removes Radha.
+  expect([await owner.names(), await member.names()]).toEqual([['edited too'], ['edited too']]);
+  expect([await owner.waiting(), await member.waiting()]).toEqual([0, 0]);
+});
+
+it('tells the screens only about tables that another phone changed', async () => {
+  const { owner, member } = await family('Gauri');
+  owner.takeTouched();
+  member.takeTouched();
+  await member.save(cow('Moti'));
+  await member.sync();
+  expect(member.takeTouched()).toEqual([]); // our own save, already on the screen
+  await owner.sync();
+  expect(owner.takeTouched()).toEqual(['animals']);
+  await owner.sync();
+  expect(owner.takeTouched()).toEqual([]);
+});
+
 it('does not lose an edit made while the same row is being sent', async () => {
   const { owner, member } = await family('Gauri');
   const id = (await owner.animals())[0]!.id;

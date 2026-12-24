@@ -146,6 +146,7 @@ export async function newPhone(session: Session, village = '') {
     ...m,
     sync: () => m.sync.syncNow(),
     forgetFarm: (id: string) => m.sync.forgetFarm(id),
+    takeTouched: () => m.sync.takeTouched(),
     save: (...changes: Change[]) => m.repo.commit(changes),
     waiting: () => m.repo.pendingCount(),
     animals: async () =>
