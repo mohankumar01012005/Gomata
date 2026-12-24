@@ -1,0 +1,19 @@
+appId: com.gomata.qa
+name: milk
+---
+# Milk of both cows, with the big number pad. Today shows the total.
+- runFlow: open.yaml
+- tapOn: { id: 'add-milk' }
+- assertVisible: { id: 'milk-entry-screen' }
+- tapOn: 'Cow 1.*'
+- tapOn: { id: 'key-6' }
+- tapOn: { id: "key-\\." }
+- tapOn: { id: 'key-5' }
+- tapOn: 'Next animal'
+- tapOn: { id: 'key-4' }
+- tapOn: { id: 'number-done' }
+- tapOn: { id: 'save-milk' }
+- extendedWaitUntil:
+    visible: { id: 'today-screen' }
+    timeout: 10000
+- assertVisible: '.*10.5 L.*'

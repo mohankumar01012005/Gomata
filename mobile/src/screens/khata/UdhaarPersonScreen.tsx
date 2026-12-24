@@ -62,14 +62,14 @@ export function UdhaarPersonScreen({ navigation, route }: Props) {
         {person ? (
           <>
             <DarkWidget>
-              <AppText color="onDarkSecondary">
+              <AppText color="onBrandSecondary">
                 {person.net > 0
                   ? t('udhaar.youGet')
                   : person.net < 0
                   ? t('udhaar.youOwe')
                   : t('udhaar.settled')}
               </AppText>
-              <AppText variant="numberLg" color="onDark">
+              <AppText variant="numberLg" color="onBrand">
                 {inr(Math.abs(person.net))}
               </AppText>
             </DarkWidget>

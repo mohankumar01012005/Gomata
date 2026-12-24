@@ -81,9 +81,8 @@ export const REMINDER_ICONS: Record<ReminderType, IconName> = {
   calving: 'baby-carriage',
   payment: 'currency-inr',
 };
-/** Common names shown as chips, so nobody has to type them. */
-export const HEALTH_NAMES: Record<HealthType, string[]> = {
-  vaccination: ['FMD', 'HS', 'BQ', 'LSD', 'Brucella', 'PPR', 'Anthrax'],
+/** Common names shown as chips, so nobody has to type them. Vaccines are in utils/health. */
+export const HEALTH_NAMES: Record<Exclude<HealthType, 'vaccination'>, string[]> = {
   deworming: ['Albendazole', 'Fenbendazole', 'Ivermectin'],
   treatment: ['Mastitis', 'Fever', 'Bloat', 'Diarrhoea', 'Lameness', 'Tick fever'],
 };

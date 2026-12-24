@@ -1,0 +1,37 @@
+appId: com.gomata.qa
+name: start
+---
+# A new farmer: language, account, farm, animals, Today.
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- extendedWaitUntil:
+    visible: { id: 'language-screen' }
+    timeout: 30000
+- assertVisible: 'Listen'
+- tapOn: { id: 'language-en' }
+- assertVisible: { id: 'login-screen' }
+- tapOn: { id: 'go-signup' }
+- waitForAnimationToEnd
+- tapOn: { id: 'name-input' }
+- inputText: 'Ramesh'
+- tapOn: { id: 'email-input' }
+- evalScript: ${output.email = 'farmer' + Date.now() + '@example.com'}
+- inputText: ${output.email}
+- tapOn: { id: 'password-input' }
+- inputText: 'gaushala-2026'
+- tapOn: { id: 'signup-button' }
+- extendedWaitUntil:
+    visible: { id: 'farm-setup-screen' }
+    timeout: 20000
+- tapOn: { id: 'farm-village-input' }
+- inputText: 'Rampur'
+- tapOn: { id: 'farm-next' }
+- assertVisible: { id: 'animal-count-screen' }
+- tapOn: 'More: Cows'
+- tapOn: 'More: Cows'
+- tapOn: { id: 'count-done' }
+- extendedWaitUntil:
+    visible: { id: 'today-screen' }
+    timeout: 15000

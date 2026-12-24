@@ -49,6 +49,10 @@ export function formatDate(ymd: string): string {
   return ymd.slice(0, 4) === today().slice(0, 4) ? base : `${base} ${ymd.slice(0, 4)}`;
 }
 
+/** "7 am", "8 pm" */
+export const formatHour = (hour: number): string =>
+  i18n.t(hour < 12 ? 'common.am' : 'common.pm', { hour: hour % 12 || 12 });
+
 /** "Dec 2026" */
 export const formatMonth = (month: string): string => `${monthName(month)} ${month.slice(0, 4)}`;
 

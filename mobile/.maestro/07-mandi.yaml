@@ -1,0 +1,16 @@
+appId: com.gomata.qa
+name: mandi
+---
+# The market opens and explains why an animal is not ready for the blue tick.
+- runFlow: open.yaml
+- tapOn: { id: 'tab-Mandi' }
+- assertVisible: { id: 'mandi-screen' }
+- tapOn: { id: 'sell-animal' }
+- tapOn: 'Cow 1.*'
+- tapOn: { id: 'sell-next' }
+- tapOn: { id: 'type-verified' }
+- assertVisible: 'Not ready for Verified yet'
+- scrollUntilVisible:
+    element: { id: 'use-general' }
+- tapOn: { id: 'use-general' }
+- assertVisible: { id: 'create-listing-screen' }

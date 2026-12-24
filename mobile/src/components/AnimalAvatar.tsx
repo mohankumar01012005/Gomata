@@ -1,7 +1,8 @@
 import { memo } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { Species } from '@/repositories/types';
 import { colors, radius } from '@/theme';
+import { Photo } from './Photo';
 import { SpeciesIcon } from './SpeciesIcon';
 
 /** Animal photo, or the species icon when there is no photo. */
@@ -18,7 +19,7 @@ export const AnimalAvatar = memo(function AnimalAvatarView({
   return (
     <View style={[styles.box, box]}>
       {photo ? (
-        <Image source={{ uri: photo }} style={box} resizeMethod="resize" />
+        <Photo uri={photo} style={box} />
       ) : (
         <SpeciesIcon species={species} size={size * 0.72} />
       )}
@@ -32,6 +33,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.primaryTint,
+    backgroundColor: colors.background,
   },
 });

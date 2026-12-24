@@ -1,13 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { FlatList } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import {
   AnimalAvatar,
   AppText,
   Card,
+  Divider,
   EmptyState,
   listContent,
+  ListItem,
   MonthSelector,
+  Notice,
   QueryBoundary,
   Row,
   Screen,
@@ -15,58 +18,58 @@ import {
   Tag,
 } from '@/components';
 import { useNav } from '@/navigation/useNav';
-import { useAnimalName } from '@/repositories/farm';
-import { useRows } from '@/repositories/hooks';
-import { animalMoney, isActive } from '@/utils/animals';
+import { useAnimalName, useFarmProfit } from '@/repositories/farm';
 import { monthOf, today } from '@/utils/date';
-import { inr } from '@/utils/format';
-import { DEFAULT_MILK_RATE, monthRange } from '@/utils/money';
+import { inr, inrRate, litres } from '@/utils/format';
 
 /** Best animal first, loss-making animals clearly marked. */
 export function AnimalProfitScreen() {
   const { t } = useTranslation();
   const nav = useNav();
   const animalName = useAnimalName();
-  const animals = useRows('animals');
-  const milk = useRows('milk_entries');
-  const health = useRows('health_events');
-  const tx = useRows('transactions');
-  const feedTypes = useRows('feed_types');
-  const feedPlans = useRows('feed_plans');
   const [month, setMonth] = useState(monthOf(today()));
-
-  const list = useMemo(() => {
-    const { from, to } = monthRange(month, today());
-    return animals.rows
-      .filter(isActive)
-      .map(animal => ({
-        animal,
-        ...animalMoney(animal, from, to, {
-          milk: milk.rows,
-          health: health.rows,
-          transactions: tx.rows,
-          feedTypes: feedTypes.rows,
-          feedPlans: feedPlans.rows,
-          defaultRate: DEFAULT_MILK_RATE,
-        }),
-      }))
-      .sort((a, b) => b.profit - a.profit);
-  }, [month, animals.rows, milk.rows, health.rows, tx.rows, feedTypes.rows, feedPlans.rows]);
+  const { profit, queries } = useFarmProfit(month);
 
   return (
     <Screen title={t('money.perAnimal')} scroll={false} testID="animal-profit-screen">
       <FlatList
-        data={list}
+        data={profit.animals}
         keyExtractor={r => r.animal.id}
         contentContainerStyle={listContent}
         ListHeaderComponent={
           <Stack>
             <MonthSelector month={month} maxMonth={monthOf(today())} onChange={setMonth} />
             <AppText variant="caption">{t('money.perAnimalHint')}</AppText>
+            {profit.canLitres ? (
+              <Notice
+                tone="plain"
+                icon="information-outline"
+                title={t('money.canTitle', { litres: litres(profit.canLitres) })}
+                text={t('money.canText')}
+              />
+            ) : null}
           </Stack>
         }
+        ListFooterComponent={
+          profit.animals.length ? (
+            <Card testID="farm-total">
+              <ListItem
+                icon="barn"
+                title={t('money.rest')}
+                subtitle={t('money.restHint')}
+                value={inr(profit.rest)}
+              />
+              <Divider />
+              <ListItem
+                icon="sigma"
+                title={t('money.farmProfit')}
+                value={inr(profit.total.profit)}
+              />
+            </Card>
+          ) : undefined
+        }
         ListEmptyComponent={
-          <QueryBoundary queries={[animals.query]}>
+          <QueryBoundary queries={queries}>
             <EmptyState
               art="animals"
               text={t('animals.empty')}
@@ -76,14 +79,18 @@ export function AnimalProfitScreen() {
           </QueryBoundary>
         }
         renderItem={({ item }) => {
-          const loss = item.profit < 0;
+          const loss = item.profit < 0 && !item.milkUnknown;
           const name = animalName(item.animal);
           return (
             <Card
               tone={loss ? 'danger' : 'plain'}
-              accessibilityLabel={`${name}, ${loss ? t('money.loss') : t('money.profit')} ${inr(
-                Math.abs(item.profit),
-              )}`}
+              accessibilityLabel={
+                item.milkUnknown
+                  ? `${name}, ${t('money.milkUnknown')}`
+                  : `${name}, ${loss ? t('money.loss') : t('money.profit')} ${inr(
+                      Math.abs(item.profit),
+                    )}`
+              }
               onPress={() => nav.navigate('AnimalDetail', { id: item.animal.id })}
             >
               <Row gap="md">
@@ -100,16 +107,27 @@ export function AnimalProfitScreen() {
                       expense: inr(item.feed + item.vet + item.otherExpense),
                     })}
                   </AppText>
+                  {item.costPerLitre ? (
+                    <AppText variant="caption">
+                      {t('money.costLitre', { rate: inrRate(item.costPerLitre) })}
+                    </AppText>
+                  ) : null}
                 </Stack>
                 <Stack gap="xs">
-                  <AppText variant="heading" color={loss ? 'danger' : 'positive'}>
-                    {inr(Math.abs(item.profit))}
-                  </AppText>
-                  <Tag
-                    icon={loss ? 'arrow-down-bold' : 'arrow-up-bold'}
-                    tone={loss ? 'danger' : 'positive'}
-                    label={loss ? t('money.loss') : t('money.profit')}
-                  />
+                  {item.milkUnknown ? (
+                    <Tag icon="help-circle-outline" label={t('money.milkUnknown')} />
+                  ) : (
+                    <>
+                      <AppText variant="heading" color={loss ? 'danger' : 'positive'}>
+                        {inr(Math.abs(item.profit))}
+                      </AppText>
+                      <Tag
+                        icon={loss ? 'arrow-down-bold' : 'arrow-up-bold'}
+                        tone={loss ? 'danger' : 'positive'}
+                        label={loss ? t('money.loss') : t('money.profit')}
+                      />
+                    </>
+                  )}
                 </Stack>
               </Row>
             </Card>

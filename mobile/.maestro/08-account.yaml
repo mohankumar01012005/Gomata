@@ -1,0 +1,23 @@
+appId: com.gomata.qa
+name: account
+---
+# Deleting the account, which Google Play asks for. A wrong password changes nothing.
+- runFlow: open.yaml
+- tapOn: { id: 'header-more-button' }
+- tapOn: { id: 'more-Profile' }
+- scrollUntilVisible:
+    element: { id: 'open-delete-account' }
+- tapOn: { id: 'open-delete-account' }
+- tapOn: { id: 'delete-password' }
+- inputText: 'wrong-password'
+- tapOn: { id: 'delete-account' }
+- tapOn: { id: 'confirm-button' }
+- assertVisible: 'This password is wrong.'
+- tapOn: { id: 'delete-password' }
+- eraseText: 30
+- inputText: 'gaushala-2026'
+- tapOn: { id: 'delete-account' }
+- tapOn: { id: 'confirm-button' }
+- extendedWaitUntil:
+    visible: { id: 'login-screen' }
+    timeout: 15000

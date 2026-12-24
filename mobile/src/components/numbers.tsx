@@ -23,6 +23,7 @@ export function BigNumberPad({
   decimal,
   maxLength = 7,
   keepZeros,
+  replace,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -30,6 +31,8 @@ export function BigNumberPad({
   maxLength?: number;
   /** For phone numbers and OTP, where a leading 0 counts. */
   keepZeros?: boolean;
+  /** The next digit starts a new number. */
+  replace?: boolean;
 }) {
   const { t } = useTranslation();
   return (
@@ -47,7 +50,10 @@ export function BigNumberPad({
                 accessibilityLabel={
                   key === 'del' ? t('common.deleteDigit') : key === '.' ? t('common.point') : key
                 }
-                onPress={() => onChange(pressKey(value, key, { decimal, maxLength, keepZeros }))}
+                onPress={() => {
+                  const before = replace && key !== 'del' ? '' : value;
+                  onChange(pressKey(before, key, { decimal, maxLength, keepZeros }));
+                }}
                 style={({ pressed }) => [styles.key, pressed && styles.keyPressed]}
               >
                 {key === 'del' ? (
@@ -73,7 +79,10 @@ export interface NumberFormat {
   maxLength?: number;
 }
 
-/** Number pad in a bottom sheet. */
+/**
+ * Number pad in a bottom sheet. A number that is already there is marked, and the first digit
+ * replaces it: 2 typed over a 1 is 2, not 12.
+ */
 export function NumberSheet({
   visible,
   onClose,
@@ -98,6 +107,11 @@ export function NumberSheet({
   doneLabel?: string;
 }) {
   const { t } = useTranslation();
+  // The title tells which number this is: the sheet stays open from one animal to the next.
+  const [touched, setTouched] = useState<string | null>(null);
+  if (!visible && touched !== null) setTouched(null);
+  // A full number, such as a phone number, is not wiped by one tap.
+  const marked = touched !== title && !!value && value.length < (maxLength ?? 7);
   return (
     <BottomSheet
       visible={visible}
@@ -112,15 +126,29 @@ export function NumberSheet({
         />
       }
     >
-      <NumberDisplay value={value} prefix={prefix} unit={unit} />
-      <BigNumberPad value={value} onChange={onChange} decimal={decimal} maxLength={maxLength} />
+      <NumberDisplay value={value} prefix={prefix} unit={unit} marked={marked} />
+      <BigNumberPad
+        value={value}
+        replace={marked}
+        onChange={v => {
+          setTouched(title);
+          onChange(v);
+        }}
+        decimal={decimal}
+        maxLength={maxLength}
+      />
     </BottomSheet>
   );
 }
 
-export function NumberDisplay({ value, prefix, unit }: { value: string } & NumberFormat) {
+export function NumberDisplay({
+  value,
+  prefix,
+  unit,
+  marked,
+}: { value: string; marked?: boolean } & NumberFormat) {
   return (
-    <Row style={styles.display}>
+    <Row style={[styles.display, marked && styles.marked]}>
       <AppText variant="numberLg" color={value ? 'textPrimary' : 'textSecondary'}>
         {prefix ?? ''}
         {showTyped(value, prefix) || '0'}
@@ -302,6 +330,7 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
     backgroundColor: colors.surface,
   },
+  marked: { backgroundColor: colors.primaryTint },
   field: {
     minHeight: touch.button,
     flexDirection: 'row',

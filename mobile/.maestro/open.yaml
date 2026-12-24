@@ -1,0 +1,8 @@
+appId: com.gomata.qa
+name: open
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: { id: 'today-screen' }
+    timeout: 20000

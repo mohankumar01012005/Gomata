@@ -15,10 +15,10 @@ import {
 } from '@/components';
 import type { AppStackParamList } from '@/navigation/types';
 import { useCommit, useRows } from '@/repositories/hooks';
-import { insert, update } from '@/repositories/types';
+import { insert, update, type Payment } from '@/repositories/types';
 import { today } from '@/utils/date';
 import { inr } from '@/utils/format';
-import { customerDues } from '@/utils/money';
+import { customerDues, outdatedBills } from '@/utils/money';
 import { toNumber } from '@/utils/numberInput';
 import { DuesText } from './CustomersTab';
 
@@ -30,6 +30,7 @@ export function PaymentScreen({ navigation, route }: Props) {
   const customers = useRows('milk_customers');
   const deliveries = useRows('milk_deliveries');
   const payments = useRows('customer_payments');
+  const bills = useRows('bills');
   const reminders = useRows('reminders');
   const [customerId, setCustomerId] = useState(route.params?.customerId ?? null);
   const [amount, setAmount] = useState('');
@@ -44,9 +45,14 @@ export function PaymentScreen({ navigation, route }: Props) {
     if (!customer) return;
     setSaving(true);
     const paid = toNumber(amount);
+    const row = { customer_id: customer.id, amount: paid, method, date };
+    const after = [...payments.rows, row as Payment];
     const ok = await commit(
       [
-        insert('customer_payments', { customer_id: customer.id, amount: paid, method, date }),
+        insert('customer_payments', row),
+        ...outdatedBills(customer, bills.rows, deliveries.rows, after).map(b =>
+          update('bills', b.id, b.state),
+        ),
         // Everything is paid: tick off the payment reminder too.
         ...(paid >= full
           ? reminders.rows
@@ -63,7 +69,7 @@ export function PaymentScreen({ navigation, route }: Props) {
   return (
     <WaitFor
       title={t('payment.title')}
-      queries={[customers.query, deliveries.query, payments.query, reminders.query]}
+      queries={[customers.query, deliveries.query, payments.query, bills.query, reminders.query]}
     >
       <Screen
         title={t('payment.title')}
@@ -113,6 +119,11 @@ export function PaymentScreen({ navigation, route }: Props) {
                 label={t('payment.full', { amount: inr(full) })}
                 onPress={() => setAmount(String(full))}
               />
+            ) : null}
+            {customer && toNumber(amount) > full ? (
+              <AppText color="textSecondary">
+                {t('payment.asAdvance', { amount: inr(toNumber(amount) - full) })}
+              </AppText>
             ) : null}
             <SegmentedToggle
               options={[

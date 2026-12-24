@@ -1,17 +1,19 @@
 import { useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import {
   launchCamera,
   launchImageLibrary,
   type ImagePickerResponse,
 } from 'react-native-image-picker';
 import { useTranslation } from 'react-i18next';
+import { MAX_VIDEO_BYTES } from '@/media/photos';
 import { colors, radius, spacing } from '@/theme';
 import { AppButton } from './AppButton';
 import { AppText } from './AppText';
 import { BottomSheet } from './BottomSheet';
 import { Icon } from './Icon';
 import { Row, Stack } from './layout';
+import { Photo } from './Photo';
 import { showToast } from './Toast';
 
 /** Photos are shrunk before saving, for small phones and slow internet. */
@@ -43,6 +45,10 @@ export function PhotoPicker({
           ? await launchCamera(options)
           : await launchImageLibrary({ ...options, selectionLimit: max - uris.length });
       if (result.errorCode) throw new Error(result.errorCode);
+      if (video && result.assets?.some(a => (a.fileSize ?? 0) > MAX_VIDEO_BYTES)) {
+        showToast({ message: t('common.videoTooBig'), tone: 'danger' });
+        return;
+      }
       const added = (result.assets ?? []).flatMap(a => (a.uri ? [a.uri] : []));
       if (added.length) onChange([...uris, ...added].slice(0, max));
     } catch {
@@ -59,7 +65,7 @@ export function PhotoPicker({
             {video ? (
               <Icon name="video-check" size={44} color={colors.positive} />
             ) : (
-              <Image source={{ uri }} style={styles.image} resizeMethod="resize" />
+              <Photo uri={uri} style={styles.image} />
             )}
             <Pressable
               accessibilityRole="button"

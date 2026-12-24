@@ -21,8 +21,8 @@ import { useCommit, useRows } from '@/repositories/hooks';
 import { insert, update, type Change } from '@/repositories/types';
 import { formatDate, today } from '@/utils/date';
 import { dailyNeed, feedForecast, stockOf } from '@/utils/feed';
-import { kg } from '@/utils/format';
 import { toNumber } from '@/utils/numberInput';
+import { useFeedUnit } from './units';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'FeedPurchase'>;
 const BAG_SIZES = ['25', '40', '50'];
@@ -30,6 +30,7 @@ const BAG_SIZES = ['25', '40', '50'];
 export function FeedPurchaseScreen({ navigation, route }: Props) {
   const { t } = useTranslation();
   const commit = useCommit();
+  const unit = useFeedUnit();
   const types = useRows('feed_types');
   const txns = useRows('feed_stock_txns');
   const plans = useRows('feed_plans');
@@ -46,7 +47,9 @@ export function FeedPurchaseScreen({ navigation, route }: Props) {
   const [saving, setSaving] = useState(false);
 
   const feed = types.rows.find(f => f.id === picked) ?? types.rows[0];
-  const qty = mode === 'bags' ? toNumber(bags) * toNumber(bagKg) : toNumber(total);
+  // Bags are weighed in kg. Litres and bundles are typed as one total.
+  const byBag = mode === 'bags' && feed?.unit === 'kg';
+  const qty = byBag ? toNumber(bags) * toNumber(bagKg) : toNumber(total);
   const shops = [...new Set(txns.rows.map(x => x.shop_name).filter((s): s is string => !!s))].slice(
     0,
     5,
@@ -89,11 +92,14 @@ export function FeedPurchaseScreen({ navigation, route }: Props) {
           amount,
           settled: false,
           date,
-          note: `${feed.name}, ${kg(qty)}`,
+          note: `${feed.name}, ${unit.qty(qty, feed)}`,
         }),
       );
     }
-    const ok = await commit(changes, t('feed.added', { name: feed.name, qty: kg(qty) }));
+    const ok = await commit(
+      changes,
+      t('feed.added', { name: feed.name, qty: unit.qty(qty, feed) }),
+    );
     setSaving(false);
     if (ok) navigation.goBack();
   };
@@ -113,7 +119,8 @@ export function FeedPurchaseScreen({ navigation, route }: Props) {
               icon="check"
               label={t('common.save')}
               loading={saving}
-              disabled={!qty}
+              // Without a price there is nothing to write under Udhaar.
+              disabled={!qty || (paid === 'owed' && !toNumber(price))}
               onPress={() => save()}
             />
           ) : null
@@ -127,15 +134,17 @@ export function FeedPurchaseScreen({ navigation, route }: Props) {
               selected={[feed.id]}
               onPress={setPicked}
             />
-            <SegmentedToggle
-              options={[
-                { value: 'bags', label: t('feed.bags'), icon: 'sack' },
-                { value: 'kg', label: t('feed.totalKg'), icon: 'scale' },
-              ]}
-              value={mode}
-              onChange={setMode}
-            />
-            {mode === 'bags' ? (
+            {feed.unit === 'kg' ? (
+              <SegmentedToggle
+                options={[
+                  { value: 'bags', label: t('feed.bags'), icon: 'sack' },
+                  { value: 'kg', label: t('feed.totalKg'), icon: 'scale' },
+                ]}
+                value={mode}
+                onChange={setMode}
+              />
+            ) : null}
+            {byBag ? (
               <>
                 <NumberField
                   testID="bags"
@@ -160,8 +169,9 @@ export function FeedPurchaseScreen({ navigation, route }: Props) {
               </>
             ) : (
               <NumberField
-                label={t('feed.totalKg')}
-                unit="kg"
+                testID="total-qty"
+                label={t('feed.totalQty')}
+                unit={unit.many(feed)}
                 decimal
                 value={total}
                 onChange={setTotal}
@@ -172,7 +182,7 @@ export function FeedPurchaseScreen({ navigation, route }: Props) {
                 <AppText variant="subheading">{t('feed.afterSaving')}</AppText>
                 <Row top gap="md">
                   <Stack flex gap="xs">
-                    <AppText variant="number">{kg(status.stock)}</AppText>
+                    <AppText variant="number">{unit.qty(status.stock, feed)}</AppText>
                     <AppText variant="caption">{t('feed.left')}</AppText>
                   </Stack>
                   <Stack flex gap="xs">
@@ -187,6 +197,7 @@ export function FeedPurchaseScreen({ navigation, route }: Props) {
               </Card>
             ) : null}
             <NumberField
+              testID="total-price"
               label={t('feed.totalPrice')}
               prefix="₹"
               value={price}

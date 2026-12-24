@@ -1,41 +1,54 @@
 /**
- * Gomata theme (light only). Designed for cheap phones in bright sunlight and for people who
- * do not like typing: high contrast, big text, big touch targets.
+ * Gomata theme (light only): tangerine, cream and electric blue. Designed for cheap phones in
+ * bright sunlight and for people who do not like typing: high contrast, big text and touch targets.
  *
- * Rules: no green, no gradients, never use colour alone to show meaning (add an icon or a word).
+ * Rules:
+ * - Tangerine is for headers, summary cards and charts. Text on it is dark brown, never white.
+ * - Electric blue is only for things to tap, so the next step is always easy to find.
+ * - Tangerine is never text or a lone icon on cream or white: it cannot be read there.
+ * - No green, no gradients, never use colour alone to show meaning (add an icon or a word).
+ * Contrast is checked in __tests__/theme.test.ts.
  */
 export const colors = {
-  // Brand colours: FIXED, do not change.
-  background: '#FFF8F0', // cream: main background of every screen
-  primary: '#E8590C', // orange: primary buttons, active tab, selected chips, progress and chart fills
-  dark: '#2B2B2B', // dark grey: summary widgets, headers, bottom navigation bar
+  // Brand colours.
+  brand: '#FF7A1A', // tangerine: headers, summary cards, active tab, charts, logo
+  background: '#FFF1DC', // cream: main background of every screen
+  primary: '#1F4BFF', // electric blue: primary buttons and selected chips
+  dark: '#2A1505', // near-black brown: toasts, chat bubbles, bill total
 
   // Derived from the brand colours.
-  primaryPressed: '#C2410C', // pressed orange button; also the only orange allowed for small text on cream
-  primaryTint: '#FFE8D9', // light orange: selected chip background, soft highlights
-  surface: '#FFFFFF', // light cards for forms and lists on cream
-  textPrimary: '#2B2B2B', // main text on light backgrounds
-  textSecondary: '#5F5F5F', // helper text on light backgrounds
-  border: '#EADFD3', // card outlines and dividers on light backgrounds
-  borderStrong: '#8A7F75', // outline of inputs and unticked boxes (3:1 on white, visible in sunlight)
-  onPrimary: '#FFFFFF', // text on orange: only bold and 18sp or larger
-  onDark: '#FFFFFF', // main text on dark grey
-  onDarkSecondary: '#BDBDBD', // helper text and inactive tabs on dark grey
-  darkRaised: '#3D3D3D', // dividers, tracks and pressed state on dark grey
-  neutralTint: '#F1ECE6', // neutral chips, skeletons and chart tracks
+  brandDeep: '#F26500', // shapes, dividers and tracks on tangerine
+  brandSoft: '#FFB067', // decoration and chart fills only
+  brandTint: '#FFE0BF', // light tangerine: soft decoration
+  onBrand: '#2A1505', // text and icons on tangerine
+  onBrandSecondary: '#43210A', // helper text on tangerine
+  primaryPressed: '#1537D1', // pressed blue button; links and icons on light backgrounds
+  primaryTint: '#E4EAFF', // light blue: selected chip background, soft highlights
+  onPrimary: '#FFFFFF', // text on blue
+  surface: '#FFFFFF', // white cards for forms and lists on cream
+  textPrimary: '#2A1505', // main text on light backgrounds
+  textSecondary: '#664A33', // helper text on light backgrounds
+  border: '#F0DABB', // card outlines and dividers on light backgrounds
+  borderStrong: '#8F7257', // outline of inputs and unticked boxes (3:1 on white, visible in sunlight)
+  neutralTint: '#FBE6C8', // neutral chips, skeletons and chart tracks
+  onDark: '#FFF1DC', // main text on dark brown
+  onDarkSecondary: '#DCC3A6', // soft beige on dark brown; light parts of animal drawings
+  darkRaised: '#4A2B14', // buttons on dark brown
 
-  // Status colours. `...OnDark` versions are for dark grey widgets.
-  positive: '#1D4ED8', // paid, verified, profit: always with a tick or an up arrow
-  positiveTint: '#DBE7FE', // background behind positive text
-  positiveOnDark: '#60A5FA',
-  warning: '#A16207', // low stock, due soon: always with a warning icon
-  warningTint: '#FEF9C3', // background behind warning text
-  warningOnDark: '#FACC15',
-  danger: '#B91C1C', // loss, overdue, delete: always with a cross or a down arrow
-  dangerTint: '#FEE2E2', // background behind danger text
-  dangerOnDark: '#F87171',
+  // Status colours. `...OnBrand` is for tangerine, `...OnDark` for dark brown.
+  positive: '#0B6187', // paid, verified, profit: always with a tick or an up arrow
+  positiveTint: '#D8F1FC', // background behind positive text
+  positiveOnBrand: '#0A2A7A',
+  positiveOnDark: '#8AD8FF',
+  warning: '#7A4B00', // low stock, due soon: always with a warning icon
+  warningTint: '#FFE7A3', // background behind warning text
+  warningOnDark: '#FFC94D',
+  danger: '#B3161B', // loss, overdue, delete: always with a cross or a down arrow
+  dangerTint: '#FFE1DE', // background behind danger text
+  dangerOnBrand: '#6E0A0A',
+  dangerOnDark: '#FFB0A8',
 
-  scrim: 'rgba(43,43,43,0.55)', // dims the screen behind a bottom sheet
+  scrim: 'rgba(42,21,5,0.55)', // dims the screen behind a bottom sheet
 } as const;
 
 /** 8dp grid (4 only for tight icon gaps). */
@@ -65,7 +78,7 @@ export const touch = {
 /** One soft shadow, used on light cards only. */
 export const shadow = {
   elevation: 2,
-  shadowColor: '#2B2B2B',
+  shadowColor: '#2A1505',
   shadowOpacity: 0.08,
   shadowRadius: 6,
   shadowOffset: { width: 0, height: 2 },

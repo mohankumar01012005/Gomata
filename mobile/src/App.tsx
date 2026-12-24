@@ -11,11 +11,17 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { queryClient } from '@/api/queryClient';
 import { AppButton } from '@/components/AppButton';
 import { AppText } from '@/components/AppText';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { Logo, LOGO_SPLASH_SCALE } from '@/components/Logo';
 import { hideToast, ToastHost } from '@/components/Toast';
 import { initDb } from '@/db';
+import { usePhotoFiles } from '@/media/photos';
 import i18n from '@/i18n';
+import { navigationRef } from '@/navigation/navigationRef';
 import { RootNavigator } from '@/navigation/RootNavigator';
 import { useAppStore } from '@/store/appStore';
+import { pageOpened } from '@/reports/reports';
+import { useNewDayRefresh } from '@/repositories/hooks';
 import { useConnectionWatcher } from '@/store/connection';
 import { colors, spacing } from '@/theme';
 
@@ -40,7 +46,7 @@ function useBootstrap() {
     setState({ status: 'loading' });
     try {
       await initDb();
-      await useAppStore.persist.rehydrate();
+      await Promise.all([useAppStore.persist.rehydrate(), usePhotoFiles.persist.rehydrate()]);
       setState({ status: 'ready' });
     } catch (err) {
       console.error('Bootstrap failed', err);
@@ -56,17 +62,20 @@ function useBootstrap() {
 function Splash({ error, onRetry }: { error?: string; onRetry?: () => void }) {
   return (
     <View style={styles.splash}>
-      <AppText variant="title" style={styles.splashTitle}>
-        Gomata
-      </AppText>
-      {error ? (
-        <>
-          <AppText style={styles.splashError}>{error}</AppText>
-          {onRetry ? <AppButton label={i18n.t('common.retry')} onPress={onRetry} /> : null}
-        </>
-      ) : (
-        <ActivityIndicator size="large" color={colors.onDark} />
-      )}
+      {/* Exactly in the middle: the login screen picks the logo up from this spot. */}
+      <View style={styles.splashLogo}>
+        <Logo />
+      </View>
+      <View style={styles.splashBelow}>
+        {error ? (
+          <>
+            <AppText style={styles.splashError}>{error}</AppText>
+            {onRetry ? <AppButton label={i18n.t('common.retry')} onPress={onRetry} /> : null}
+          </>
+        ) : (
+          <ActivityIndicator size="large" color={colors.onBrand} />
+        )}
+      </View>
     </View>
   );
 }
@@ -77,19 +86,29 @@ function onNavigate(state: NavigationState | undefined) {
   const next = state?.routes.length ?? 0;
   if (next > depth) hideToast();
   depth = next;
+  const page = navigationRef.getCurrentRoute()?.name;
+  if (page) void pageOpened(page);
 }
 
 export default function App() {
   const { state, retry } = useBootstrap();
   useConnectionWatcher();
+  useNewDayRefresh();
 
   return (
     <SafeAreaProvider>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
       {state.status === 'ready' ? (
         <QueryClientProvider client={queryClient}>
-          <NavigationContainer theme={navTheme} onStateChange={onNavigate}>
-            <RootNavigator />
+          <NavigationContainer
+            ref={navigationRef}
+            theme={navTheme}
+            onReady={() => onNavigate(navigationRef.getRootState())}
+            onStateChange={onNavigate}
+          >
+            <ErrorBoundary>
+              <RootNavigator />
+            </ErrorBoundary>
           </NavigationContainer>
           <ToastHost />
         </QueryClientProvider>
@@ -105,10 +124,15 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.lg,
-    padding: spacing.lg,
-    backgroundColor: colors.dark,
+    backgroundColor: colors.brand,
   },
-  splashTitle: { color: colors.onDark },
-  splashError: { color: colors.onDark, textAlign: 'center' },
+  splashLogo: { transform: [{ scale: LOGO_SPLASH_SCALE }] },
+  splashBelow: {
+    position: 'absolute',
+    top: '58%',
+    left: spacing.lg,
+    right: spacing.lg,
+    gap: spacing.lg,
+  },
+  splashError: { color: colors.onBrand, textAlign: 'center' },
 });

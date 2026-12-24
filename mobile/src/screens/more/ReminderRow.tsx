@@ -1,18 +1,47 @@
 import { Pressable, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { AppText, Icon, Row, Stack, Tag } from '@/components';
+import { AppButton, AppText, Icon, Row, Stack, Tag } from '@/components';
+import { useNav } from '@/navigation/useNav';
 import { REMINDER_ICONS } from '@/screens/animals/options';
 import { useReminderText } from '@/repositories/farm';
 import { useCommit } from '@/repositories/hooks';
 import { update, type Reminder } from '@/repositories/types';
 import { colors, radius, touch } from '@/theme';
-import { formatDay, today } from '@/utils/date';
+import { addDays, formatDay, today } from '@/utils/date';
+
+/** Work far ahead has no button yet, to keep the list calm. */
+const RECORD_DAYS = 14;
+
+/** Opens the form that belongs to the reminder. Saving it also puts the reminder away. */
+function useRecord() {
+  const nav = useNav();
+  return ({ type, ref_id, label }: Reminder): (() => void) | null => {
+    if (!ref_id) return null;
+    switch (type) {
+      case 'payment':
+        return () => nav.navigate('Payment', { customerId: ref_id });
+      case 'vaccination':
+      case 'deworming':
+        return () =>
+          nav.navigate('HealthForm', { animalId: ref_id, type, name: label ?? undefined });
+      case 'heat_check':
+        return () => nav.navigate('BreedingForm', { animalId: ref_id, type: 'heat' });
+      case 'pregnancy_check':
+        return () => nav.navigate('BreedingForm', { animalId: ref_id, type: 'pd' });
+      case 'calving':
+        return () => nav.navigate('BreedingForm', { animalId: ref_id, type: 'calving' });
+      default:
+        return null;
+    }
+  };
+}
 
 /** Big tick box, what to do, and when. */
 export function ReminderRow({ reminder }: { reminder: Reminder }) {
   const { t } = useTranslation();
   const commit = useCommit();
   const text = useReminderText()(reminder);
+  const record = useRecord()(reminder);
   const late = !reminder.done && reminder.due_date < today();
   return (
     <Row gap="md" style={styles.row}>
@@ -55,6 +84,16 @@ export function ReminderRow({ reminder }: { reminder: Reminder }) {
               : formatDay(reminder.due_date)
           }
         />
+        {record && !reminder.done && reminder.due_date <= addDays(today(), RECORD_DAYS) ? (
+          <AppButton
+            compact
+            testID={`record-${reminder.type}`}
+            variant="text"
+            icon="pencil"
+            label={t(reminder.type === 'payment' ? 'reminders.addPayment' : 'reminders.record')}
+            onPress={record}
+          />
+        ) : null}
       </Stack>
     </Row>
   );

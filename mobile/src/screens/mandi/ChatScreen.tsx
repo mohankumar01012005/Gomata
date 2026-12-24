@@ -1,7 +1,9 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { apiErrorCode } from '@/api/client';
+import { sendMessage } from '@/api/mandi';
 import {
   AppText,
   ChipGroup,
@@ -9,50 +11,88 @@ import {
   Icon,
   ListItem,
   listContent,
+  Notice,
+  QueryBoundary,
   Row,
   Screen,
-  SpeciesIcon,
+  showToast,
   Stack,
   useFontFamily,
 } from '@/components';
+import { refreshChats, useChats, useListing, useMessages } from '@/mandi/hooks';
 import type { AppStackParamList } from '@/navigation/types';
-import { useCommit, useRows } from '@/repositories/hooks';
-import { insert, update } from '@/repositories/types';
 import { colors, fontSizes, MAX_FONT_SCALE, radius, spacing, touch } from '@/theme';
 import { inr } from '@/utils/format';
+import { newId } from '@/utils/id';
+import { ListingThumb, placeOf, useListingName } from './ListingCard';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'Chat'>;
 const BUYER = ['available', 'finalPrice', 'video', 'visit'] as const;
 const SELLER = ['yesAvailable', 'comeSee', 'priceFixed'] as const;
 
+/** Written here, but not seen on the server yet. */
+interface Outgoing {
+  id: string;
+  text: string;
+  failed: boolean;
+}
+
 export function ChatScreen({ navigation, route }: Props) {
   const { t } = useTranslation();
   const fontFamily = useFontFamily();
-  const commit = useCommit();
-  const chat = useRows('chats').rows.find(c => c.id === route.params.id);
-  const all = useRows('messages').rows;
-  const listing = useRows('listings').rows.find(l => l.id === chat?.listing_id);
+  const nameOf = useListingName();
+  const { params } = route;
+  // A chat starts with the first message; until then there is only the listing.
+  const [chatId, setChatId] = useState('id' in params ? params.id : undefined);
+  const chat = useChats().data?.chats.find(c => c.id === chatId);
+  const fetched = useListing('listingId' in params ? params.listingId : undefined).data;
+  const listing = chat?.listing ?? fetched;
+  const query = useMessages(chatId);
   const [text, setText] = useState('');
-  const messages = useMemo(
-    () => all.filter(m => m.chat_id === route.params.id).reverse(),
-    [all, route.params.id],
-  );
+  const [outgoing, setOutgoing] = useState<Outgoing[]>([]);
+  const received = query.data?.messages ?? [];
+  const there = new Set(received.map(m => m.id));
+  const messages = [
+    ...outgoing.filter(o => !there.has(o.id)).reverse(),
+    ...received.map(m => ({ ...m, failed: false })),
+  ];
 
-  const unread = chat?.unread ?? 0;
+  // Opening the messages marks them as read on the server, so the counts change.
+  const newest = received[0]?.id;
   useEffect(() => {
-    if (unread) void commit([update('chats', route.params.id, { unread: 0 })]);
-  }, [unread, commit, route.params.id]);
+    if (newest) void refreshChats();
+  }, [newest]);
 
+  const deliver = async (m: { id: string; text: string }) => {
+    setOutgoing(list => [...list.filter(o => o.id !== m.id), { ...m, failed: false }]);
+    try {
+      const id = await sendMessage(
+        chatId ? { chatId } : { listingId: (params as { listingId: string }).listingId },
+        m,
+      );
+      if (id === chatId) await query.refetch();
+      else setChatId(id);
+      void refreshChats();
+    } catch (err) {
+      setOutgoing(list => list.map(o => (o.id === m.id ? { ...o, failed: true } : o)));
+      const code = apiErrorCode(err);
+      if (code === 'too_many_messages') {
+        showToast({ message: t('chat.tooMany'), tone: 'danger' });
+      } else if (code === 'not_active') {
+        showToast({ message: t('chat.closed'), tone: 'danger' });
+      }
+    }
+  };
   const send = (value: string) => {
     if (!value.trim()) return;
     setText('');
-    void commit([insert('messages', { chat_id: route.params.id, mine: true, text: value.trim() })]);
+    void deliver({ id: newId(), text: value.trim() });
   };
   const quick = listing?.mine ? SELLER : BUYER;
 
   return (
     <Screen
-      title={chat?.person_name ?? t('chat.chat')}
+      title={chat?.person_name || fetched?.seller_name || t('chat.chat')}
       scroll={false}
       testID="chat-screen"
       footer={
@@ -73,6 +113,7 @@ export function ChatScreen({ navigation, route }: Props) {
               value={text}
               onChangeText={setText}
               multiline
+              maxLength={1000}
               style={[styles.input, { fontFamily }]}
             />
             <Pressable
@@ -100,13 +141,18 @@ export function ChatScreen({ navigation, route }: Props) {
       {listing ? (
         <View style={styles.listing}>
           <ListItem
-            left={<SpeciesIcon species={listing.species} size={44} />}
-            title={[listing.breed, t(`species.${listing.species}`)].filter(Boolean).join(' ')}
-            subtitle={listing.location ?? undefined}
+            left={<ListingThumb listing={listing} />}
+            title={nameOf(listing)}
+            subtitle={[listing.status === 'sold' && t('chat.sold'), placeOf(listing)]
+              .filter(Boolean)
+              .join(' · ')}
             value={inr(listing.price)}
             onPress={() => navigation.navigate('ListingDetail', { id: listing.id })}
           />
         </View>
+      ) : null}
+      {query.data?.old ? (
+        <Notice tone="warning" icon="cloud-off-outline" text={t('mandi.offline')} />
       ) : null}
       {messages.length ? (
         <FlatList
@@ -115,14 +161,30 @@ export function ChatScreen({ navigation, route }: Props) {
           keyExtractor={m => m.id}
           contentContainerStyle={listContent}
           renderItem={({ item }) => (
-            <View style={[styles.bubble, item.mine ? styles.mine : styles.theirs]}>
-              <AppText color={item.mine ? 'onDark' : 'textPrimary'}>{item.text}</AppText>
-            </View>
+            <Pressable
+              disabled={!item.failed}
+              accessibilityRole={item.failed ? 'button' : 'text'}
+              onPress={() => deliver({ id: item.id, text: item.text })}
+              style={[styles.bubble, 'mine' in item && !item.mine ? styles.theirs : styles.mine]}
+            >
+              <AppText color={'mine' in item && !item.mine ? 'textPrimary' : 'onDark'}>
+                {item.text}
+              </AppText>
+              {'mine' in item ? null : (
+                <AppText variant="tiny" color="onDark">
+                  {t(item.failed ? 'chat.notSent' : 'chat.sending')}
+                </AppText>
+              )}
+            </Pressable>
           )}
         />
       ) : (
         <View style={styles.flex}>
-          <EmptyState art="chat" text={t('chat.start')} />
+          {chatId ? (
+            <QueryBoundary queries={[query]}>{null}</QueryBoundary>
+          ) : (
+            <EmptyState art="chat" text={t('chat.start')} />
+          )}
         </View>
       )}
     </Screen>
@@ -137,7 +199,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
-  bubble: { maxWidth: '82%', padding: spacing.md, borderRadius: radius.lg },
+  bubble: { maxWidth: '82%', gap: spacing.xs, padding: spacing.md, borderRadius: radius.lg },
   mine: { alignSelf: 'flex-end', backgroundColor: colors.dark },
   theirs: {
     alignSelf: 'flex-start',

@@ -8,6 +8,27 @@
       "when": 1797852022847,
       "tag": "0000_safe_micromax",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798076778801,
+      "tag": "0001_udhaar_date_note",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798078942184,
+      "tag": "0002_customer_billing",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798089723251,
+      "tag": "0003_outbox",
+      "breakpoints": true
     }
   ]
 }

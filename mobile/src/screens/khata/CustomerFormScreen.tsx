@@ -96,6 +96,7 @@ function CustomerForm({
         voice
       />
       <NumberField
+        testID="customer-phone"
         label={t('khata.phoneOptional')}
         prefix="+91 "
         placeholder="–"
@@ -116,6 +117,7 @@ function CustomerForm({
         }
       />
       <NumberField
+        testID="customer-litres"
         label={t('khata.eachTime')}
         unit="L"
         decimal

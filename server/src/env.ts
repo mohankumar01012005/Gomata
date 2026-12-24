@@ -6,6 +6,12 @@ const EnvSchema = z.object({
   HOST: z.string().default('0.0.0.0'),
   DATABASE_URL: z.string().default(''),
   JWT_SECRET: z.string().default(''),
+  /** Folder for photos and videos. In production it must be a disk that is kept. */
+  MEDIA_DIR: z.string().default(''),
+  /** Shown on the privacy page and the page about deleting an account. */
+  CONTACT_EMAIL: z.string().default(''),
+  /** "true" when the server runs behind a load balancer, so limits count people and not the balancer. */
+  TRUST_PROXY: z.enum(['true', 'false']).default('false'),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

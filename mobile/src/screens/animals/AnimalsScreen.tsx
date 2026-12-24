@@ -1,5 +1,6 @@
 import { memo, useCallback, useMemo, useState } from 'react';
 import { FlatList, StyleSheet } from 'react-native';
+import { shownName } from '@/i18n/names';
 import { useTranslation } from 'react-i18next';
 import {
   AnimalAvatar,
@@ -57,7 +58,9 @@ export function AnimalsScreen() {
           : isActive(a) && (status === 'any' || a.status === status)) &&
         (species === 'all' || a.species === species) &&
         (!words ||
-          `${animalName(a)} ${a.tag_no ?? ''} ${a.breed ?? ''}`.toLowerCase().includes(words)),
+          `${animalName(a)} ${a.tag_no ?? ''} ${a.breed ?? ''} ${shownName(a.breed ?? '')}`
+            .toLowerCase()
+            .includes(words)),
     );
   }, [animals.rows, search, species, status, animalName]);
 
@@ -93,6 +96,13 @@ export function AnimalsScreen() {
         ListHeaderComponent={
           none ? undefined : (
             <Stack gap="md">
+              <AppButton
+                testID="open-vaccination"
+                variant="secondary"
+                icon="needle"
+                label={t('vaccine.title')}
+                onPress={() => nav.navigate('Vaccination')}
+              />
               <SearchBar value={search} onChange={setSearch} placeholder={t('animals.search')} />
               <ChipGroup
                 scroll
@@ -180,7 +190,7 @@ const AnimalCard = memo(function AnimalCardView({
           <Row between top>
             <AppText variant="caption" style={styles.flex}>
               {[
-                animal.breed ?? t(`species.${animal.species}`),
+                (animal.breed && shownName(animal.breed)) || t(`species.${animal.species}`),
                 animal.tag_no && t('animals.tag', { tag: animal.tag_no }),
               ]
                 .filter(Boolean)

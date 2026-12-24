@@ -4,8 +4,15 @@ import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { pingDb, type Db } from './db/client.js';
 import { isDev, type Env } from './env.js';
 import { authRoutes } from './routes/auth.js';
+import { diskStorage, type MediaStorage } from './media/storage.js';
+import { farmRoutes } from './routes/farm.js';
 import { healthRoutes } from './routes/health.js';
+import { legalRoutes } from './routes/legal.js';
+import { mandiRoutes } from './routes/mandi.js';
+import { mediaRoutes } from './routes/media.js';
+import { reportRoutes } from './routes/reports.js';
 import { syncRoutes } from './routes/sync.js';
+import { smsSender, type SmsSender } from './sms.js';
 
 export interface JwtUser {
   sub: string; // user id
@@ -35,11 +42,15 @@ export interface BuildAppOptions {
   /** Override the DB health check (used in tests). */
   ping?: () => Promise<void>;
   logger?: boolean;
+  /** Override where photos are kept (used in tests). */
+  media?: MediaStorage;
+  /** Override who sends the login codes (used in tests). */
+  sms?: SmsSender | null;
 }
 
 const DEV_JWT_SECRET = 'dev-only-insecure-secret-change-me-dev-only-insecure';
 
-export async function buildApp({ env, db, ping, logger = true }: BuildAppOptions) {
+export async function buildApp({ env, db, ping, logger = true, media, sms = smsSender(env) }: BuildAppOptions) {
   const app = Fastify({
     logger: logger
       ? isDev(env)
@@ -47,6 +58,7 @@ export async function buildApp({ env, db, ping, logger = true }: BuildAppOptions
         : true
       : false,
     bodyLimit: 5 * 1024 * 1024,
+    trustProxy: env.TRUST_PROXY === 'true',
   });
 
   app.decorate('env', env);
@@ -82,8 +94,17 @@ export async function buildApp({ env, db, ping, logger = true }: BuildAppOptions
   });
 
   await app.register(healthRoutes);
-  await app.register(authRoutes, { prefix: '/auth' });
+  await app.register(legalRoutes);
+  await app.register(reportRoutes, { prefix: '/reports' });
   await app.register(syncRoutes, { prefix: '/sync' });
+  await app.register(farmRoutes, { prefix: '/farm' });
+
+  const mediaDir = env.MEDIA_DIR || (isDev(env) ? 'uploads' : '');
+  if (!media && !mediaDir) app.log.warn('MEDIA_DIR is empty: photos cannot be uploaded');
+  const storage = media ?? (mediaDir ? diskStorage(mediaDir) : null);
+  await app.register(authRoutes(storage, sms), { prefix: '/auth' });
+  await app.register(mediaRoutes(storage), { prefix: '/media' });
+  await app.register(mandiRoutes(storage), { prefix: '/mandi' });
 
   return app;
 }

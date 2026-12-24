@@ -1,17 +1,25 @@
-import { useState } from 'react';
+import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { HeaderButton, Screen, SegmentedToggle } from '@/components';
+import type { MainTabParamList } from '@/navigation/types';
 import { useNav } from '@/navigation/useNav';
 import { spacing } from '@/theme';
 import { CustomersTab } from './CustomersTab';
 import { MoneyTab } from './MoneyTab';
 import { UdhaarTab } from './UdhaarTab';
 
-export function KhataScreen() {
+type Props = BottomTabScreenProps<MainTabParamList, 'Khata'>;
+
+export function KhataScreen({ route }: Props) {
   const { t } = useTranslation();
   const nav = useNav();
   const [tab, setTab] = useState<'customers' | 'money' | 'udhaar'>('customers');
+  // Another screen can ask for one part, such as the money card on Today.
+  useEffect(() => {
+    if (route.params?.tab) setTab(route.params.tab);
+  }, [route.params]);
   return (
     <Screen
       tab

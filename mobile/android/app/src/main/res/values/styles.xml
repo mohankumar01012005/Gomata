@@ -1,11 +1,15 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Light theme only. System bars match the app: dark grey navigation bar with light buttons. -->
+    <!-- Light theme only. System bars match the app: cream navigation bar with dark buttons. -->
     <style name="AppTheme" parent="Theme.AppCompat.Light.NoActionBar">
+        <!-- Text cursor, selection handles and system dialogs. -->
+        <item name="colorPrimary">@color/gomata_primary</item>
+        <item name="colorAccent">@color/gomata_primary</item>
         <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
-        <item name="android:windowBackground">@color/gomata_cream</item>
-        <item name="android:navigationBarColor">@color/gomata_dark</item>
-        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
+        <!-- Same as the first screen (Splash in App.tsx), so opening the app does not flash. -->
+        <item name="android:windowBackground">@color/gomata_brand</item>
+        <item name="android:navigationBarColor">@color/gomata_background</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
         <item name="android:enforceNavigationBarContrast" tools:targetApi="29">false</item>
     </style>
 

@@ -22,7 +22,13 @@ export function ProgressBar({
       accessibilityValue={{ min: 0, max: 100, now: Math.round(clamp(value) * 100) }}
     >
       <View
-        style={[styles.fill, { width: `${clamp(value) * 100}%`, backgroundColor: colors[tone] }]}
+        style={[
+          styles.fill,
+          {
+            width: `${clamp(value) * 100}%`,
+            backgroundColor: colors[tone === 'primary' ? (dark ? 'onBrand' : 'brand') : tone],
+          },
+        ]}
       />
     </View>
   );
@@ -58,7 +64,7 @@ export function ProgressRing({
           cx={size / 2}
           cy={size / 2}
           r={r}
-          stroke={colors.primary}
+          stroke={colors.brand}
           strokeWidth={8}
           fill="none"
           strokeDasharray={`${around * clamp(value)} ${around}`}
@@ -79,7 +85,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.neutralTint,
     overflow: 'hidden',
   },
-  trackDark: { backgroundColor: colors.darkRaised },
+  trackDark: { backgroundColor: colors.brandDeep },
   fill: { height: 12, borderRadius: radius.pill },
   ring: { alignItems: 'center', justifyContent: 'center' },
 });

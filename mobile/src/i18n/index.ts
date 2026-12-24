@@ -19,7 +19,7 @@ export type LanguageCode = (typeof LANGUAGES)[number]['code'];
 
 export const DEFAULT_LANGUAGE: LanguageCode = 'en';
 
-// hi/te/ta/kn currently hold English text: the keys are in place for translators.
+// en.json is the original. The tests check that the others have the same keys and placeholders.
 export const resources = {
   en: { translation: en },
   hi: { translation: hi },

@@ -6,7 +6,9 @@ Built for low-end phones and users with basic smartphone skills: big buttons, bi
 
 ```
 gomata/
+├── docs/                   RELEASE.md (Google Play, step by step), store-listing.md
 ├── mobile/                 React Native CLI app (TypeScript, New Architecture)
+│   ├── .maestro/           End-to-end tests of the release build, on an emulator
 │   ├── android/            Native Android project
 │   ├── index.js            Entry (loads crypto polyfill, registers App)
 │   └── src/
@@ -16,12 +18,14 @@ gomata/
 │       ├── components/     Reusable UI: buttons, number pad, chips, cards, sheets, charts, empty states…
 │       ├── db/             op-sqlite + Drizzle: schema, migrations, kv store
 │       ├── i18n/           i18next setup + locales/{en,hi,te,ta,kn}.json
-│       ├── mocks/          Sample farm + in-memory repository (used until op-sqlite is wired in)
+│       ├── mandi/          Marketplace: server queries with a saved copy, posting, sale and hand-over
 │       ├── navigation/     Root stack (onboarding / app) + bottom tabs
+│       ├── reports/        Anonymous page counts and crash reports, sent to our own server
 │       ├── repositories/   FarmRepository interface, hooks (useRows, useCommit). Swap storage here
 │       ├── screens/        onboarding, today, animals, dhaana, khata, mandi, more
 │       ├── store/          Zustand app store (persisted in SQLite)
-│       ├── sync/           Offline sync service (push / pull by updated_at)
+│       ├── sync/           Automatic sync (outbox + server change numbers)
+│       ├── testing/        Helpers for tests: SQLite in Node, phones against the real server
 │       ├── theme/          Colors, spacing, font sizes, touch sizes
 │       └── utils/          ids/dates, phone helpers (+ Jest tests)
 ├── server/                 Node.js API (Fastify + Drizzle ORM → Neon Postgres)
@@ -31,8 +35,10 @@ gomata/
 │   │   ├── app.ts          buildApp(): plugins, JWT, routes
 │   │   ├── env.ts          Env var validation
 │   │   ├── db/             schema.ts, client.ts (Neon HTTP), migrate.ts
-│   │   └── routes/         health.ts, auth.ts (email + password; dev OTP stub), sync.ts
-│   └── test/               Vitest tests (/health, auth)
+│   │   ├── mandi/          Blue tick rules, listings
+│   │   └── routes/         health, auth (email + password; OTP), farm, sync, media, mandi,
+│   │                       reports, legal (/privacy, /delete-account)
+│   └── test/               Vitest tests (on a throwaway Postgres)
 └── README.md
 ```
 
@@ -91,7 +97,8 @@ curl http://localhost:4000/health
 | --- | --- |
 | `npm run dev` | Start the API with `tsx watch` |
 | `npm run build` / `npm start` | Compile to `dist/` / run the compiled build |
-| `npm test` | Vitest: `/health`, password hashing and auth validation tests (no database needed) |
+| `npm test` | Vitest: all routes on a throwaway Postgres inside the test (no database needed) |
+| `npm run reports` | Crashes and most used pages of the last days |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run db:generate` | Create a new SQL migration from `src/db/schema.ts` |
 | `npm run db:migrate` | Apply pending migrations to Neon |
@@ -135,21 +142,42 @@ npm run android              # terminal 2: build + install on the running emulat
 | --- | --- |
 | `npm start` | Metro bundler (`npm start -- --reset-cache` after changing babel/metro config) |
 | `npm run android` | Build and install the debug app |
-| `npm test` | Jest unit tests |
+| `npm test` | Jest: unit tests, screens on real SQLite, and phones against the real server |
+| `maestro test .maestro` | End-to-end flows on an emulator, see [docs/RELEASE.md](docs/RELEASE.md#end-to-end-tests) |
+| `npm run release:check` | What is still missing for Google Play |
 | `npm run lint` / `npm run format` | ESLint / Prettier |
 | `npm run typecheck` | `tsc --noEmit` (strict) |
 | `npm run db:generate` | Create a new on-device SQLite migration from `src/db/schema.ts` |
 | `npm run android:clean` | `gradlew clean` (do this after adding native libraries) |
 
-### Sample data (Phase 1 UI)
+### Where data lives
 
-Screens read and write through `FarmRepository` (`src/repositories/types.ts`). Today it is backed by
-`src/mocks/mockRepository.ts`: a sample farm kept in memory, with a copy in the local `kv` table so entries
-survive a restart. **Nothing is sent to the server yet**, and "Sync now" only simulates a sync.
+- **Farm records** (animals, milk, breeding, health, money, udhaar, feed, customers, bills, reminders) are saved
+  in SQLite on the phone first and synced to the server. Screens read and write them through `FarmRepository`
+  (`src/repositories/types.ts`).
+- **Mandi** (listings, chats, reports, hand-over of a sold animal's record) lives only on the server, because the
+  blue tick must not be something a phone can give itself. The phone keeps the last answer to show without internet.
 
-To move to op-sqlite, implement the same four methods (`list`, `commit`, `pendingCount`, `sync`) and change
-`src/repositories/index.ts`. Fields marked `NEW` in `types.ts` must first be added to both database schemas.
-**More → Backup and sync** has development buttons to load the sample farm or clear it (to see empty screens).
+### Mandi rules
+
+- **Blue tick** (`server/src/mandi/verify.ts`, shown on the phone by `eligibility` in `src/utils/animals.ts`; keep
+  both in step): milk written for the 30 days up to yesterday with at most 2 days missed, a vaccination record, a
+  breeding record and a milking video. An entry written more than 2 days late does not count.
+- The tick pauses when the records no longer fit and comes back by itself. Reports from 3 different people take it
+  away, from 5 they hide the listing. There is no screen to review reports yet.
+- After a sale the buyer can take over the health and breeding record. Milk diary, costs and vet names stay with
+  the seller.
+
+### Help pages
+
+- The guides are texts: `help.steps_<name>` in the locale files, one step per line. Button names come from their own
+  keys (`$t(milk.add)`), so a guide always matches the app. Add a guide in `src/screens/more/guides.ts`.
+- "Listen" uses the voice of the phone, also without internet (`SpeechModule.kt`, `src/specs/NativeSpeech.ts`). A text
+  that is not translated yet is read with the English voice.
+- "Call us" appears once `supportPhone` is set in `src/config.ts`.
+- The version is set in one place, `mobile/package.json`.
+- If a native module of our own is not found after pulling, delete `android/app/.cxx` and build again: the old build
+  cache may not know it yet.
 
 ### Mobile stack
 
@@ -159,8 +187,9 @@ To move to op-sqlite, implement the same four methods (`list`, `commit`, `pendin
   driver targets an older op-sqlite API, so we connect through Drizzle's `sqlite-proxy` driver
   (`src/db/client.ts`) and apply drizzle-kit migrations with a small runner (`src/db/migrate.ts`).
 - Zustand (app state, persisted in SQLite), TanStack Query (server calls), axios
-- i18next + react-i18next: `en`, `hi`, `te`, `ta`, `kn`. All five files currently contain English text;
-  translators only need to edit the JSON values.
+- i18next + react-i18next: `en`, `hi`, `te`, `ta`, `kn`. A test checks that no text, placeholder or button name is
+  missing. Breeds, feeds and illnesses are stored in English and translated when shown (`src/i18n/names.ts`).
+  hi, te, ta and kn still need a check by native speakers.
 - `@react-native-vector-icons/material-design-icons` (the new per-family package; the old
   `react-native-vector-icons` package is deprecated)
 
@@ -174,14 +203,13 @@ stay in step for synced tables (same table and column names):
 3. `cd mobile && npm run db:generate` (the app applies it on next launch)
 4. If you add a table, add it to `syncTables` in **both** files.
 
-## Sync design (skeleton)
+## Sync design
 
-1. Every local write sets `updated_at = now()`. Deletes set `deleted_at` instead of removing the row.
-2. **Push:** rows with `updated_at > last_pushed_at` go to `POST /sync/push`. The server keeps the newer version (last-write-wins).
-3. **Pull:** `GET /sync/pull?since=last_pulled_at`. Rows are upserted locally, again newest wins.
-   The returned `server_time` becomes the next `since`.
-4. Planned next: server-assigned change sequence (removes reliance on device clocks), background sync
-   on reconnect, per-field conflict handling.
+1. SQLite triggers put every local change in an outbox. Deletes set `deleted_at` instead of removing the row.
+2. **Push:** the outbox goes to `POST /sync/push`. When two phones changed the same row, the newest `updated_at` wins.
+3. **Pull:** `GET /sync/pull` gives everything after the last change number (`sync_seq`) this phone has seen, so it
+   does not depend on the clocks of the phones.
+4. It runs by itself after changes, when the internet comes back and when the app opens. Photos are uploaded first.
 
 ## Contributing
 
@@ -199,6 +227,6 @@ stay in step for synced tables (same table and column names):
 
 ## Not done yet (by design)
 
-Forgot password (needs an email service), real SMS OTP, op-sqlite repository for the feature screens, real Mandi listings and chat, voice help clips,
-speech-to-text, UPI QR on bills, photo and video upload, background sync, hi/te/ta/kn translations, release
-signing, and secure token storage (Android Keystore).
+Forgot password (needs an email service), a company that sends the SMS codes (`server/src/sms.ts`), online storage for photos and videos (now in a folder of the
+server), notifications for chat messages while the app is closed (needs a push service), a screen to review reported
+listings, and blocking a person or reporting a chat.

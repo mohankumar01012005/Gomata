@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { colors, spacing, touch } from '@/theme';
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
-import { VoiceHelpButton } from './states';
+import { listenNameOf, VoiceHelpButton } from './states';
 import { OfflineBanner } from './SyncStatus';
 
 interface Props {
@@ -23,6 +23,8 @@ interface Props {
   tab?: boolean;
   /** Runs instead of going back (multi-step forms). */
   onBack?: () => void;
+  /** What "Listen" reads. Otherwise the text of the page, found by its testID. */
+  listenText?: string;
   testID?: string;
 }
 
@@ -46,15 +48,15 @@ export function HeaderButton({
       onPress={onPress}
       style={styles.headerButton}
     >
-      <Icon name={icon} size={26} color={colors.onDark} />
-      <AppText variant="tiny" color="onDark">
+      <Icon name={icon} size={26} color={colors.onBrand} />
+      <AppText variant="tiny" color="onBrand">
         {label}
       </AppText>
     </Pressable>
   );
 }
 
-/** Standard page: dark header with voice help, offline banner, cream content, fixed footer. */
+/** Standard page: tangerine header with voice help, offline banner, light content, fixed footer. */
 export function Screen({
   title,
   headerExtra,
@@ -64,6 +66,7 @@ export function Screen({
   scroll = true,
   tab,
   onBack,
+  listenText,
   testID,
 }: Props) {
   const insets = useSafeAreaInsets();
@@ -83,13 +86,13 @@ export function Screen({
           )}
           <AppText
             variant="heading"
-            color="onDark"
+            color="onBrand"
             accessibilityRole="header"
             style={[styles.title, tab && styles.tabTitle]}
           >
             {title}
           </AppText>
-          <VoiceHelpButton dark />
+          <VoiceHelpButton dark page={listenNameOf(testID)} text={listenText} />
           {headerRight}
         </View>
         {headerExtra}
@@ -124,7 +127,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   header: {
-    backgroundColor: colors.dark,
+    backgroundColor: colors.brand,
     paddingHorizontal: spacing.sm,
     paddingBottom: spacing.sm,
   },
@@ -146,5 +149,5 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  systemBar: { backgroundColor: colors.dark },
+  systemBar: { backgroundColor: colors.background },
 });

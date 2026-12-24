@@ -2,6 +2,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import type { ListingType, MyListing } from '@/api/mandi';
 import {
   AnimalAvatar,
   AppButton,
@@ -10,26 +11,32 @@ import {
   EmptyState,
   FormField,
   Icon,
+  Notice,
   NumberField,
   PhotoPicker,
   ProgressBar,
   Row,
   Screen,
+  showToast,
   Stack,
   StatusChip,
   WaitFor,
 } from '@/components';
+import { refreshMandi, useMyListings } from '@/mandi/hooks';
+import { PostError, postListing, type Uploading } from '@/mandi/post';
 import type { AppStackParamList } from '@/navigation/types';
 import { useAnimalName } from '@/repositories/farm';
-import { useCommit, useRows } from '@/repositories/hooks';
-import { insert, update, type Animal, type Listing } from '@/repositories/types';
+import { useRows } from '@/repositories/hooks';
+import type { Animal } from '@/repositories/types';
 import { useAppStore } from '@/store/appStore';
 import { colors } from '@/theme';
-import { dailyLitres, eligibility, expectedCalving, isActive } from '@/utils/animals';
-import { addDays, daysBetween, today } from '@/utils/date';
-import { nowIso } from '@/utils/id';
+import { eligibility, isActive } from '@/utils/animals';
+import { expectedCalving } from '@/utils/breeding';
+import { today } from '@/utils/date';
+import { newId } from '@/utils/id';
 import { oneDecimal } from '@/utils/format';
 import { toNumber, toText } from '@/utils/numberInput';
+import { normalizeIndianPhone } from '@/utils/phone';
 import { EligibilityCard } from './EligibilityCard';
 import { ListingCard } from './ListingCard';
 import { CowNotice } from './ListingDetailScreen';
@@ -37,22 +44,41 @@ import { CowNotice } from './ListingDetailScreen';
 type Props = NativeStackScreenProps<AppStackParamList, 'CreateListing'>;
 const STEPS = ['animal', 'type', 'photos', 'price', 'preview'] as const;
 const MIN_PHOTOS = 3;
+const MAX_PHOTOS = 6;
+/** What the server can answer, with words of its own (sell.err_…). */
+const KNOWN = [
+  'not_ready',
+  'reported',
+  'already_listed',
+  'animal_not_found',
+  'photo_gone',
+  'too_large',
+  'not_active',
+] as const;
+type Known = (typeof KNOWN)[number];
 
 export function CreateListingScreen({ navigation, route }: Props) {
   const { t } = useTranslation();
   const animals = useRows('animals');
-  const listings = useRows('listings');
+  const listings = useMyListings();
   const milk = useRows('milk_entries');
   const health = useRows('health_events');
   const breeding = useRows('breeding_events');
-  const old = listings.rows.find(l => l.id === route.params?.listingId);
+  const old = listings.data?.listings.find(l => l.id === route.params?.listingId);
+  // Without internet a new listing can still be prepared; posting then asks for internet.
+  const mine = {
+    ...listings,
+    isPending: listings.isPending,
+    isError: listings.isError && !!route.params?.listingId,
+  };
   return (
     <WaitFor
       title={t('sell.title')}
-      queries={[animals.query, listings.query, milk.query, health.query, breeding.query]}
+      queries={[animals.query, mine, milk.query, health.query, breeding.query]}
     >
       <ListingWizard
         old={old}
+        listings={listings.data?.listings ?? []}
         animalId={old?.animal_id ?? route.params?.animalId ?? null}
         navigation={navigation}
       />
@@ -62,35 +88,45 @@ export function CreateListingScreen({ navigation, route }: Props) {
 
 function ListingWizard({
   old,
+  listings,
   animalId,
   navigation,
 }: {
-  old?: Listing;
+  old?: MyListing;
+  listings: MyListing[];
   animalId: string | null;
   navigation: Props['navigation'];
 }) {
   const { t } = useTranslation();
-  const commit = useCommit();
   const animalName = useAnimalName();
   const profile = useAppStore(s => s.profile);
   const animals = useRows('animals').rows.filter(isActive);
-  const listings = useRows('listings').rows;
   const milk = useRows('milk_entries').rows;
   const health = useRows('health_events').rows;
   const breeding = useRows('breeding_events').rows;
 
+  // Fixed from the start: posting again after a lost answer never makes a second listing.
+  const [listingId] = useState(() => old?.id ?? newId());
   const [id, setId] = useState(animalId);
   const firstStep = id ? 1 : 0;
   const [step, setStep] = useState(firstStep);
-  const [type, setType] = useState<Listing['listing_type']>(old?.listing_type ?? 'general');
+  const [type, setType] = useState<ListingType>(old?.asked_type ?? 'general');
   const [photos, setPhotos] = useState<string[]>(old?.photos ?? []);
   const [video, setVideo] = useState<string[]>(old?.video ? [old.video] : []);
   const [price, setPrice] = useState(toText(old?.price));
   const [description, setDescription] = useState(old?.description ?? '');
-  const [location, setLocation] = useState(
-    old?.location ?? [profile.village, profile.district].filter(Boolean).join(', '),
+  const [village, setVillage] = useState(old?.location ?? profile.village);
+  const [district, setDistrict] = useState(old ? old.district ?? '' : profile.district);
+  const [phone, setPhone] = useState(
+    ((old ? old.seller_phone : profile.phone) ?? '').replace(/^\+91/, ''),
+  );
+  const badPhone = !!phone && !normalizeIndianPhone(phone);
+  // null: not touched, so the average of the diary is shown.
+  const [milkText, setMilkText] = useState<string | null>(
+    old?.asked_type === 'general' ? toText(old.milk_per_day) : null,
   );
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState<Uploading | null>(null);
 
   const now = today();
   const animal = animals.find(a => a.id === id);
@@ -99,82 +135,92 @@ function ListingWizard({
     listings.some(l => l.animal_id === a.id && l.status === 'active' && l.id !== old?.id);
   const current = STEPS[step] ?? 'animal';
   const verified = type === 'verified';
+  const average = check?.average ? oneDecimal(check.average) : null;
+  const milkValue = milkText ?? toText(average);
 
   const back = () =>
-    step > firstStep || (step && !animalId) ? setStep(step - 1) : navigation.goBack();
+    saving
+      ? undefined
+      : step > firstStep || (step && !animalId)
+      ? setStep(step - 1)
+      : navigation.goBack();
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (saving) return true;
       if (step <= (animalId ? 1 : 0)) return false;
       setStep(step - 1);
       return true;
     });
     return () => sub.remove();
-  }, [step, animalId]);
+  }, [step, animalId, saving]);
 
   const canGoOn = {
     animal: !!animal,
     type: !verified || !!check?.ready,
     photos: photos.length >= MIN_PHOTOS && (!verified || video.length > 0),
-    price: toNumber(price) > 0 && !!location.trim(),
+    price: toNumber(price) > 0 && !!village.trim() && !badPhone,
     preview: true,
   }[current];
 
-  const draft = (
-    a: Animal,
-  ): Omit<Listing, 'id' | 'farm_id' | 'created_at' | 'updated_at' | 'deleted_at'> => {
+  /** How buyers will see it. The server fills in the same from the synced records. */
+  const preview = (a: Animal) => {
     const events = breeding.filter(e => e.animal_id === a.id);
-    const calvings = events.filter(e => e.type === 'calving').map(e => e.date);
     return {
-      animal_id: a.id,
+      id: 'preview',
       species: a.species,
-      price: toNumber(price),
-      location: location.trim(),
-      description: description.trim() || null,
-      listing_type: type,
-      verified_at: verified ? old?.verified_at ?? nowIso() : null,
-      status: 'active',
-      mine: true,
       breed: a.breed,
-      age_months: a.birth_date ? Math.floor(daysBetween(a.birth_date, now) / 30.44) : null,
-      calvings: calvings.length || null,
+      price: toNumber(price),
+      location: village.trim(),
+      district: district.trim() || null,
+      listing_type: type,
+      status: 'active' as const,
       pregnant:
         a.status === 'pregnant' ||
         (!!expectedCalving(a, events) && events.some(e => e.result === 'pregnant')),
-      milk_per_day: check?.average ? oneDecimal(check.average) : null,
-      seller_name: profile.name,
-      seller_phone: profile.phone,
-      distance_km: 0,
-      photos,
-      video: video[0] ?? null,
-      daily_milk: verified
-        ? dailyLitres(
-            milk.filter(e => e.animal_id === a.id),
-            addDays(now, -30),
-            addDays(now, -1),
-          ).map(d => d.litres)
-        : [],
-      tracked_since: verified ? check?.trackedSince ?? null : null,
-      vaccinations: verified
-        ? [
-            ...new Set(
-              health.filter(h => h.animal_id === a.id && h.type === 'vaccination').map(h => h.name),
-            ),
-          ]
-        : [],
-      last_calving: calvings.sort().at(-1) ?? null,
+      milk_per_day: verified ? average : toNumber(milkValue) || null,
+      photo: photos[0] ?? null,
+      near: null,
+      mine: true,
+      created_at: '',
     };
   };
 
   const publish = async () => {
     if (!animal) return;
     setSaving(true);
-    const row = draft(animal);
-    const ok = await commit(
-      [old ? update('listings', old.id, row) : insert('listings', row)],
-      old ? t('common.saved') : t('sell.published'),
-    );
-    setSaving(false);
-    if (ok) navigation.replace('MyListings');
+    try {
+      await postListing(
+        listingId,
+        {
+          animal_id: animal.id,
+          listing_type: type,
+          price: toNumber(price),
+          location: village.trim(),
+          district: district.trim() || null,
+          description: description.trim() || null,
+          phone: normalizeIndianPhone(phone),
+          milk_per_day: toNumber(milkValue) || null,
+          photos,
+          video: video[0] ?? null,
+        },
+        setUploading,
+      );
+    } catch (err) {
+      const code = err instanceof PostError ? err.code : 'unknown';
+      showToast({
+        message: KNOWN.includes(code as Known)
+          ? t(`sell.err_${code as Known}`)
+          : t(code === 'network' ? 'mandi.needInternet' : 'common.error'),
+        tone: 'danger',
+      });
+      return;
+    } finally {
+      setSaving(false);
+      setUploading(null);
+    }
+    void refreshMandi();
+    showToast({ message: t(old ? 'common.saved' : 'sell.published'), tone: 'success' });
+    navigation.replace('MyListings');
   };
 
   return (
@@ -305,7 +351,7 @@ function ListingWizard({
             label={t('sell.photos', { n: photos.length, min: MIN_PHOTOS })}
             uris={photos}
             onChange={setPhotos}
-            max={6}
+            max={MAX_PHOTOS}
           />
           <AppText variant="caption">{t('sell.photoTips')}</AppText>
           <PhotoPicker
@@ -326,11 +372,43 @@ function ListingWizard({
             value={price}
             onChange={setPrice}
           />
+          {verified || animal?.status === 'calf' ? null : (
+            <NumberField
+              testID="sell-milk"
+              label={t('sell.milk')}
+              hint={t('sell.milkHint')}
+              unit="L"
+              decimal
+              maxLength={4}
+              placeholder="–"
+              value={milkValue}
+              onChange={setMilkText}
+            />
+          )}
           <FormField
-            testID="sell-location"
-            label={t('sell.location')}
-            value={location}
-            onChangeText={setLocation}
+            testID="sell-village"
+            label={t('sell.village')}
+            value={village}
+            onChangeText={setVillage}
+            maxLength={80}
+          />
+          <FormField
+            testID="sell-district"
+            label={t('sell.district')}
+            value={district}
+            onChangeText={setDistrict}
+            maxLength={80}
+          />
+          <NumberField
+            testID="sell-phone"
+            label={t('sell.phone')}
+            hint={t('sell.phoneHint')}
+            prefix="+91 "
+            placeholder="–"
+            maxLength={10}
+            value={phone}
+            onChange={setPhone}
+            error={badPhone ? t('onboarding.phoneInvalid') : null}
           />
           <FormField
             label={t('sell.description')}
@@ -338,6 +416,7 @@ function ListingWizard({
             voice
             value={description}
             onChangeText={setDescription}
+            maxLength={1000}
           />
         </>
       ) : null}
@@ -345,25 +424,30 @@ function ListingWizard({
       {current === 'preview' && animal ? (
         <>
           <AppText color="textSecondary">{t('sell.previewHint')}</AppText>
-          <ListingCard
-            listing={{
-              ...draft(animal),
-              id: 'preview',
-              farm_id: '',
-              created_at: '',
-              updated_at: '',
-              deleted_at: null,
-            }}
-            onPress={ignore}
-          />
+          <ListingCard listing={preview(animal)} />
           <CowNotice species={animal.species} />
+          {saving ? (
+            <Notice
+              tone="plain"
+              icon="cloud-upload-outline"
+              title={
+                uploading
+                  ? t('sell.uploading', {
+                      done: Math.min(uploading.done + 1, uploading.total),
+                      total: uploading.total,
+                    })
+                  : t('sell.saving')
+              }
+              text={t('sell.stay')}
+            >
+              <ProgressBar value={uploading?.part ?? 0} />
+            </Notice>
+          ) : null}
         </>
       ) : null}
     </Screen>
   );
 }
-
-const ignore = () => undefined;
 
 function TypeCard({
   value,

@@ -32,7 +32,7 @@ import {
 import { FARM_STATUSES } from '@/screens/animals/options';
 import { today } from '@/utils/date';
 import { dailyNeed, isActive } from '@/utils/feed';
-import { kg } from '@/utils/format';
+import { useFeedUnit } from './units';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'FeedPlan'>;
 
@@ -91,6 +91,7 @@ function PlanForm({
   const { t } = useTranslation();
   const commit = useCommit();
   const animalName = useAnimalName();
+  const unit = useFeedUnit();
   const [feedId, setFeedId] = useState(firstFeed);
   const [by, setBy] = useState<'group' | 'animal'>('group');
   const [draft, setDraft] = useState<Draft>(() => {
@@ -120,6 +121,7 @@ function PlanForm({
       ),
     [draft],
   );
+  const feed = types.find(f => f.id === feedId) ?? { unit: 'kg' };
   const need = dailyNeed(feedId, asPlans, animals);
   const count = (s: AnimalStatus) => animals.filter(a => a.status === s).length;
   const step = values && Object.values(values).some(v => v > 0 && v < 0.5) ? 0.05 : 0.5;
@@ -171,7 +173,7 @@ function PlanForm({
         <>
           <Row between>
             <AppText variant="subheading">{t('feed.totalNeed')}</AppText>
-            <AppText variant="number">{kg(need)}</AppText>
+            <AppText variant="number">{unit.qty(need, feed)}</AppText>
           </Row>
           <AppButton
             testID="save-plan"
@@ -198,14 +200,14 @@ function PlanForm({
         onChange={setBy}
       />
       <AppText color="textSecondary">
-        {t(by === 'group' ? 'feed.groupHint' : 'feed.animalHint')}
+        {by === 'group' ? t('feed.groupHint', { unit: unit.many(feed) }) : t('feed.animalHint')}
       </AppText>
       {by === 'group'
         ? FARM_STATUSES.map(s => (
             <Card key={s}>
               <NumberStepper
                 label={t('feed.group', { group: t(`status.${s}`), n: count(s) })}
-                unit="kg"
+                unit={unit.many(feed)}
                 step={step}
                 max={50}
                 value={values[s] ?? 0}
@@ -219,7 +221,7 @@ function PlanForm({
                 <NumberStepper
                   label={animalName(a)}
                   left={<AnimalAvatar species={a.species} photo={a.photo_url} size={44} />}
-                  unit="kg"
+                  unit={unit.many(feed)}
                   step={step}
                   max={50}
                   value={values[a.id] ?? values[a.status] ?? 0}

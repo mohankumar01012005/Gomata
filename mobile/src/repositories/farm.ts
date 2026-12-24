@@ -1,11 +1,13 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatPhone } from '@/utils/phone';
-import { buildLedger, type LedgerItem } from '@/utils/money';
+import { today } from '@/utils/date';
+import { buildLedger, monthRange, type LedgerItem } from '@/utils/money';
+import { farmProfit } from '@/utils/profit';
 import { useRows } from './hooks';
 import type { Animal, Reminder } from './types';
 
-/** All money for a period, from every part of the app. */
+/** All money for a period. */
 export function useLedger() {
   const tx = useRows('transactions');
   const milk = useRows('milk_entries');
@@ -31,6 +33,63 @@ export function useLedger() {
     milk: milk.rows,
     queries: [tx.query, milk.query, customers.query, deliveries.query, feed.query, health.query],
   };
+}
+
+/** Profit of the farm and of each animal in one month. */
+export function useFarmProfit(month: string) {
+  const animals = useRows('animals');
+  const milk = useRows('milk_entries');
+  const health = useRows('health_events');
+  const transactions = useRows('transactions');
+  const customers = useRows('milk_customers');
+  const deliveries = useRows('milk_deliveries');
+  const feedTypes = useRows('feed_types');
+  const feedPlans = useRows('feed_plans');
+  const feedTxns = useRows('feed_stock_txns');
+  const { from, to } = monthRange(month, today());
+  const profit = useMemo(
+    () =>
+      farmProfit(
+        {
+          animals: animals.rows,
+          milk: milk.rows,
+          health: health.rows,
+          transactions: transactions.rows,
+          customers: customers.rows,
+          deliveries: deliveries.rows,
+          feedTypes: feedTypes.rows,
+          feedPlans: feedPlans.rows,
+          feedTxns: feedTxns.rows,
+        },
+        from,
+        to,
+      ),
+    [
+      animals.rows,
+      milk.rows,
+      health.rows,
+      transactions.rows,
+      customers.rows,
+      deliveries.rows,
+      feedTypes.rows,
+      feedPlans.rows,
+      feedTxns.rows,
+      from,
+      to,
+    ],
+  );
+  const queries = [
+    animals,
+    milk,
+    health,
+    transactions,
+    customers,
+    deliveries,
+    feedTypes,
+    feedPlans,
+    feedTxns,
+  ].map(r => r.query);
+  return { profit, queries };
 }
 
 /** Name to show for an animal: its name, or type and tag number. */

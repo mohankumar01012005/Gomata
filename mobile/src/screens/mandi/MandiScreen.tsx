@@ -1,6 +1,8 @@
-import { useCallback, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
+import type { BrowseFilters } from '@/api/mandi';
 import {
   AppButton,
   AppText,
@@ -10,102 +12,77 @@ import {
   HeaderButton,
   Icon,
   listContent,
+  Notice,
   QueryBoundary,
   Row,
   Screen,
   SearchBar,
   Stack,
 } from '@/components';
+import { filterCount, NO_FILTERS, useListings, useWaiting } from '@/mandi/hooks';
 import { useNav } from '@/navigation/useNav';
-import { useRows } from '@/repositories/hooks';
 import type { Species } from '@/repositories/types';
 import { BREEDS, SPECIES } from '@/screens/animals/options';
+import { useAppStore } from '@/store/appStore';
+import { shownName } from '@/i18n/names';
 import { colors, radius, spacing, touch } from '@/theme';
 import { groupIndian } from '@/utils/format';
 import { ListingCard } from './ListingCard';
 
-type Sort = 'near' | 'new' | 'cheap' | 'costly';
-interface Filters {
-  breeds: string[];
-  maxPrice: number | null;
-  maxKm: number | null;
-  minMilk: number | null;
-  pregnant: 'any' | 'yes' | 'no';
-}
-const NO_FILTERS: Filters = {
-  breeds: [],
-  maxPrice: null,
-  maxKm: null,
-  minMilk: null,
-  pregnant: 'any',
-};
 const PRICES = [25000, 50000, 75000, 100000];
-const DISTANCES = [15, 25, 50, 100];
 const MILKS = [5, 8, 10, 12];
+
+const SEARCH_WAIT_MS = 400;
 
 export function MandiScreen() {
   const { t } = useTranslation();
   const nav = useNav();
-  const { rows, query } = useRows('listings');
-  const chats = useRows('chats').rows;
-  const [search, setSearch] = useState('');
-  const [species, setSpecies] = useState<Species | 'all'>('all');
-  const [verifiedOnly, setVerifiedOnly] = useState(false);
-  const [sort, setSort] = useState<Sort>('near');
+  const waiting = useWaiting();
+  const district = useAppStore(s => s.profile.district);
   const [filters, setFilters] = useState(NO_FILTERS);
+  const [words, setWords] = useState('');
   const [open, setOpen] = useState(false);
-  const active =
-    (filters.breeds.length ? 1 : 0) +
-    [filters.maxPrice, filters.maxKm, filters.minMilk].filter(Boolean).length +
-    (filters.pregnant === 'any' ? 0 : 1);
-  const unread = chats.reduce((n, c) => n + c.unread, 0);
+  const query = useListings(filters);
+  const set = (patch: Partial<BrowseFilters>) => setFilters(f => ({ ...f, ...patch }));
+  const active = filterCount(filters);
+  const filtered = active > 0 || !!filters.species || filters.verified || !!filters.search;
+  const pages = query.data?.pages ?? [];
+  // An animal posted while scrolling moves the others down, so one can come twice.
+  const shown = [...new Map(pages.flatMap(p => p.listings).map(l => [l.id, l])).values()];
+  const total = pages[0]?.total ?? 0;
+  const old = pages.some(p => 'old' in p);
 
-  const shown = useMemo(() => {
-    const words = search.trim().toLowerCase();
-    const f = filters;
-    return rows
-      .filter(
-        l =>
-          l.status === 'active' &&
-          !l.mine &&
-          (species === 'all' || l.species === species) &&
-          (!verifiedOnly || l.listing_type === 'verified') &&
-          (!f.breeds.length || f.breeds.includes(l.breed ?? '')) &&
-          (!f.maxPrice || l.price <= f.maxPrice) &&
-          (!f.maxKm || l.distance_km <= f.maxKm) &&
-          (!f.minMilk || (l.milk_per_day ?? 0) >= f.minMilk) &&
-          (f.pregnant === 'any' || l.pregnant === (f.pregnant === 'yes')) &&
-          (!words ||
-            `${l.breed} ${t(`species.${l.species}`)} ${l.location}`.toLowerCase().includes(words)),
-      )
-      .sort((a, b) =>
-        sort === 'near'
-          ? a.distance_km - b.distance_km
-          : sort === 'new'
-          ? b.created_at.localeCompare(a.created_at)
-          : sort === 'cheap'
-          ? a.price - b.price
-          : b.price - a.price,
-      );
-  }, [rows, search, species, verifiedOnly, filters, sort, t]);
+  // Ask the server when the farmer stops typing, not for every letter.
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setFilters(f => (f.search === words.trim() ? f : { ...f, search: words.trim() })),
+      SEARCH_WAIT_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [words]);
+
+  // The tab stays open behind the others, so look again when the farmer comes back to it.
+  const { refetch } = query;
+  const visited = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (visited.current) void refetch();
+      visited.current = true;
+    }, [refetch]),
+  );
 
   const show = useCallback((id: string) => nav.navigate('ListingDetail', { id }), [nav]);
   const reset = () => {
-    setFilters(NO_FILTERS);
-    setVerifiedOnly(false);
-    setSpecies('all');
-    setSearch('');
+    setFilters(f => ({ ...NO_FILTERS, sort: f.sort }));
+    setWords('');
   };
-  const pickSpecies = (s: Species | 'all') => {
-    setSpecies(s);
-    setFilters(f => ({ ...f, breeds: [] })); // breeds belong to one species
-  };
+  const pickSpecies = (s: Species | 'all') => set({ species: s === 'all' ? null : s, breeds: [] }); // breeds belong to one species
   const speciesOptions = [
     { value: 'all' as const, label: t('common.all') },
     ...SPECIES.map(s => ({ value: s, label: t(`species.${s}`) })),
   ];
   const numberChips = (
-    key: 'maxPrice' | 'maxKm' | 'minMilk',
+    key: 'maxPrice' | 'minMilk',
     label: string,
     values: number[],
     text: (n: number) => string,
@@ -117,7 +94,7 @@ export function MandiScreen() {
         ...values.map(v => ({ value: String(v), label: text(v) })),
       ]}
       selected={[String(filters[key] ?? 0)]}
-      onPress={v => setFilters(f => ({ ...f, [key]: Number(v) || null }))}
+      onPress={v => set({ [key]: Number(v) || null })}
     />
   );
 
@@ -131,8 +108,8 @@ export function MandiScreen() {
         <>
           <HeaderButton
             testID="open-chats"
-            icon={unread ? 'message-badge' : 'message-text-outline'}
-            label={unread ? t('chat.chatsNew', { n: unread }) : t('chat.title')}
+            icon={waiting ? 'message-badge' : 'message-text-outline'}
+            label={waiting ? t('chat.chatsNew', { n: waiting }) : t('chat.title')}
             onPress={() => nav.navigate('Chats')}
           />
           <HeaderButton icon="menu" label={t('more.title')} onPress={() => nav.navigate('More')} />
@@ -149,6 +126,7 @@ export function MandiScreen() {
           />
           <AppButton
             flex
+            testID="my-listings"
             variant="secondary"
             label={t('mandi.mine')}
             onPress={() => nav.navigate('MyListings')}
@@ -162,15 +140,32 @@ export function MandiScreen() {
         contentContainerStyle={listContent}
         keyboardShouldPersistTaps="handled"
         initialNumToRender={4}
+        onEndReached={() => {
+          if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
+        }}
+        refreshControl={
+          <RefreshControl
+            refreshing={query.isRefetching && !query.isFetchingNextPage}
+            onRefresh={() => {
+              void query.refetch();
+            }}
+            colors={[colors.primary]}
+          />
+        }
+        ListFooterComponent={
+          query.isFetchingNextPage ? (
+            <ActivityIndicator size="large" color={colors.primary} />
+          ) : undefined
+        }
         ListHeaderComponent={
           <Stack gap="md">
-            <SearchBar value={search} onChange={setSearch} placeholder={t('mandi.search')} />
+            <SearchBar value={words} onChange={setWords} placeholder={t('mandi.search')} />
             <Row style={styles.stretch}>
               <Toggle
                 icon="check-decagram"
                 label={t('mandi.verifiedOnly')}
-                on={verifiedOnly}
-                onPress={() => setVerifiedOnly(!verifiedOnly)}
+                on={filters.verified}
+                onPress={() => set({ verified: !filters.verified })}
               />
               <Toggle
                 icon="tune-variant"
@@ -179,24 +174,34 @@ export function MandiScreen() {
                 onPress={() => setOpen(true)}
               />
             </Row>
-            <ChipGroup scroll options={speciesOptions} selected={[species]} onPress={pickSpecies} />
+            <ChipGroup
+              scroll
+              options={speciesOptions}
+              selected={[filters.species ?? 'all']}
+              onPress={pickSpecies}
+            />
             <ChipGroup
               scroll
               options={(['near', 'new', 'cheap', 'costly'] as const).map(s => ({
                 value: s,
                 label: t(`sort.${s}`),
               }))}
-              selected={[sort]}
-              onPress={setSort}
+              selected={[filters.sort]}
+              onPress={sort => set({ sort })}
             />
+            {old ? (
+              <Notice tone="warning" icon="cloud-off-outline" text={t('mandi.offline')} />
+            ) : filters.sort === 'near' && !district ? (
+              <AppText variant="caption">{t('mandi.districtHint')}</AppText>
+            ) : null}
           </Stack>
         }
         ListEmptyComponent={
           <QueryBoundary queries={[query]}>
             <EmptyState
               art="mandi"
-              text={t('mandi.noneFound')}
-              action={t('common.showAll')}
+              text={t(filtered ? 'mandi.noneFound' : 'mandi.emptyMarket')}
+              action={filtered ? t('common.showAll') : undefined}
               onAction={reset}
             />
           </QueryBoundary>
@@ -210,35 +215,42 @@ export function MandiScreen() {
         footer={
           <Row wrap>
             <AppButton flex variant="secondary" label={t('common.clear')} onPress={reset} />
-            <AppButton
-              flex
-              label={t('mandi.showN', { n: shown.length })}
-              onPress={() => setOpen(false)}
-            />
+            <AppButton flex label={t('mandi.showN', { n: total })} onPress={() => setOpen(false)} />
           </Row>
         }
       >
         <ChipGroup
           label={t('mandi.animalType')}
           options={speciesOptions}
-          selected={[species]}
+          selected={[filters.species ?? 'all']}
           onPress={pickSpecies}
         />
-        {species === 'all' ? null : (
+        {filters.species ? (
           <ChipGroup
             label={t('animalStep.breed')}
-            options={BREEDS[species].map(b => ({ value: b, label: b }))}
+            options={BREEDS[filters.species].map(b => ({ value: b, label: shownName(b) }))}
             selected={filters.breeds}
             onPress={b =>
-              setFilters(f => ({
-                ...f,
-                breeds: f.breeds.includes(b) ? f.breeds.filter(x => x !== b) : [...f.breeds, b],
-              }))
+              set({
+                breeds: filters.breeds.includes(b)
+                  ? filters.breeds.filter(x => x !== b)
+                  : [...filters.breeds, b],
+              })
             }
           />
-        )}
+        ) : null}
         {numberChips('maxPrice', t('mandi.priceUpTo'), PRICES, n => `₹${groupIndian(n)}`)}
-        {numberChips('maxKm', t('mandi.within'), DISTANCES, n => `${n} km`)}
+        {district ? (
+          <ChipGroup
+            label={t('mandi.where')}
+            options={[
+              { value: 'all', label: t('common.all') },
+              { value: 'district', label: `${t('mandi.myDistrict')}: ${district}` },
+            ]}
+            selected={[filters.myDistrict ? 'district' : 'all']}
+            onPress={v => set({ myDistrict: v === 'district' })}
+          />
+        ) : null}
         {numberChips('minMilk', t('mandi.milkAtLeast'), MILKS, n => `${n} L`)}
         <ChipGroup
           label={t('status.pregnant')}
@@ -248,16 +260,7 @@ export function MandiScreen() {
             { value: 'no', label: t('common.no') },
           ]}
           selected={[filters.pregnant]}
-          onPress={pregnant => setFilters(f => ({ ...f, pregnant }))}
-        />
-        <ChipGroup
-          label={t('mandi.listingType')}
-          options={[
-            { value: 'all', label: t('common.all') },
-            { value: 'verified', label: t('mandi.verifiedOnly'), icon: 'check-decagram' },
-          ]}
-          selected={[verifiedOnly ? 'verified' : 'all']}
-          onPress={v => setVerifiedOnly(v === 'verified')}
+          onPress={pregnant => set({ pregnant })}
         />
       </BottomSheet>
     </Screen>

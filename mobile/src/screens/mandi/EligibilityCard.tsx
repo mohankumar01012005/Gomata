@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet } from 'react-native';
 import { AppText, Card, Icon, ProgressRing, Row, Stack } from '@/components';
 import { colors } from '@/theme';
-import { MISSED_ALLOWED, TRACK_DAYS, type Eligibility } from '@/utils/animals';
+import { LATE_DAYS, MISSED_ALLOWED, TRACK_DAYS, type Eligibility } from '@/utils/animals';
 import { litres } from '@/utils/format';
 
 /** "Day 18 of 30 · 2 missed days allowed", with what is done and what is missing. */
@@ -30,6 +30,11 @@ export function EligibilityCard({ value, video }: { value: Eligibility; video?: 
           <AppText variant="caption">
             {t('verify.missed', { missed, allowed: MISSED_ALLOWED })}
           </AppText>
+          {value.late ? (
+            <AppText variant="caption" color="warning">
+              {t('verify.late', { n: value.late, days: LATE_DAYS })}
+            </AppText>
+          ) : null}
           {average ? (
             <AppText variant="caption">{t('verify.average', { litres: litres(average) })}</AppText>
           ) : null}

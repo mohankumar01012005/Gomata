@@ -36,6 +36,13 @@ export function FarmSetupScreen({ navigation }: Props) {
         />
       }
     >
+      <AppButton
+        testID="open-join"
+        icon="key-variant"
+        variant="secondary"
+        label={t('family.haveCode')}
+        onPress={() => navigation.navigate('JoinFarm')}
+      />
       <FormField
         testID="farm-name-input"
         label={t('profile.name')}

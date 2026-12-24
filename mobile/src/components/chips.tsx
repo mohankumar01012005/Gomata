@@ -20,7 +20,7 @@ interface ChipGroupProps<T extends string> {
   label?: string;
 }
 
-/** Tap to choose. Selected = light orange with an orange border and a tick. */
+/** Tap to choose. Selected = light blue with a blue border and a tick. */
 export function ChipGroup<T extends string>({
   options,
   selected,

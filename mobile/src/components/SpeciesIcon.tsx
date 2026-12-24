@@ -2,7 +2,7 @@ import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
 import type { Species } from '@/repositories/types';
 import { colors } from '@/theme';
 
-const { primary, dark, primaryTint, surface, borderStrong, onDarkSecondary: grey } = colors;
+const { brand, brandTint, dark, surface, borderStrong, onDarkSecondary: grey } = colors;
 
 const HEADS: Record<Species, React.ReactNode> = {
   cow: (
@@ -11,11 +11,11 @@ const HEADS: Record<Species, React.ReactNode> = {
         d="M20 17C15 15 13 10 14 6c4 2 9 5 10 9zM44 17c5-2 7-7 6-11-4 2-9 5-10 9z"
         fill={grey}
       />
-      <Ellipse cx="10" cy="25" rx="9" ry="5" fill={primary} transform="rotate(18 10 25)" />
-      <Ellipse cx="54" cy="25" rx="9" ry="5" fill={primary} transform="rotate(-18 54 25)" />
-      <Path d="M18 22c0-7 6-10 14-10s14 3 14 10v14c0 12-5 20-14 20s-14-8-14-20z" fill={primary} />
+      <Ellipse cx="10" cy="25" rx="9" ry="5" fill={brand} transform="rotate(18 10 25)" />
+      <Ellipse cx="54" cy="25" rx="9" ry="5" fill={brand} transform="rotate(-18 54 25)" />
+      <Path d="M18 22c0-7 6-10 14-10s14 3 14 10v14c0 12-5 20-14 20s-14-8-14-20z" fill={brand} />
       <Path d="M32 12c4 0 6 6 5 14l-5 14-5-14c-1-8 1-14 5-14z" fill={surface} />
-      <Ellipse cx="32" cy="48" rx="13" ry="9" fill={primaryTint} />
+      <Ellipse cx="32" cy="48" rx="13" ry="9" fill={brandTint} />
       <Circle cx="23" cy="29" r="2.6" fill={dark} />
       <Circle cx="41" cy="29" r="2.6" fill={dark} />
       <Circle cx="27" cy="48" r="2" fill={dark} />

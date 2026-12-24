@@ -31,7 +31,7 @@ jobs:
           cache-dependency-path: server/package-lock.json
       - run: npm ci
       - run: npm run typecheck
-      # Tests need no database: they use a stubbed DB check.
+      # Tests need no outside database: sync tests run on an in-memory Postgres (PGlite).
       - run: npm test
       - run: npm run build
 
@@ -53,6 +53,9 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check
+      # The sync and Mandi tests run the real server.
+      - run: npm ci
+        working-directory: server
       - run: npm test -- --ci
 
   android:

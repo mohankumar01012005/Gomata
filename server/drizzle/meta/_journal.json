@@ -15,6 +15,41 @@
       "when": 1797951367944,
       "tag": "0001_slimy_gorgon",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798076778482,
+      "tag": "0002_udhaar_date_note",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798078941636,
+      "tag": "0003_customer_billing",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798089311125,
+      "tag": "0004_family_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798091576359,
+      "tag": "0005_mandi",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798095897678,
+      "tag": "0006_reports",
+      "breakpoints": true
     }
   ]
 }

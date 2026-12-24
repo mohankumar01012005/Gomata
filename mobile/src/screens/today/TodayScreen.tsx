@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import {
@@ -22,21 +23,25 @@ import {
 import { useNav } from '@/navigation/useNav';
 import { useAnimalName, useLedger } from '@/repositories/farm';
 import { usePendingCount, useRows } from '@/repositories/hooks';
-import type { MilkSession } from '@/repositories/types';
+import type { MilkEntry, MilkSession } from '@/repositories/types';
 import { MoneySummary } from '@/screens/khata/MoneySummary';
+import { NotifyNotice } from '@/notifications/NotifyNotice';
+import { useClock, useTasks } from '@/repositories/tasks';
 import { ReminderRow } from '@/screens/more/ReminderRow';
 import { useAppStore } from '@/store/appStore';
 import { colors, radius, spacing } from '@/theme';
-import { isActive, milkDrop, sumLitres } from '@/utils/animals';
-import { formatDate, formatMonth, monthOf, today } from '@/utils/date';
+import { isActive, milkDrop } from '@/utils/animals';
+import { formatDate, formatMonth, monthOf } from '@/utils/date';
+import { useFeedUnit } from '@/screens/dhaana/units';
 import { feedStatus } from '@/utils/feed';
-import { kg, litres } from '@/utils/format';
-import { monthRange, totals } from '@/utils/money';
+import { litres } from '@/utils/format';
+import { monthRange, totals, type LedgerItem } from '@/utils/money';
+import type { Clock } from '@/utils/tasks';
+import { milkToday, partOfDay, type SessionMilk } from '@/utils/today';
 
-const greetingKey = () => {
-  const hour = new Date().getHours();
-  return hour < 12 ? 'today.goodMorning' : hour < 17 ? 'today.goodAfternoon' : 'today.goodEvening';
-};
+/** More than this and the page gets too long to find anything. */
+const MAX_REMINDERS = 4;
+const MAX_DROPS = 2;
 
 export function TodayScreen() {
   const { t } = useTranslation();
@@ -44,25 +49,33 @@ export function TodayScreen() {
   const profile = useAppStore(s => s.profile);
   const pending = usePendingCount();
   const animals = useRows('animals');
-  const reminders = useRows('reminders');
+  const { due, queries: taskQueries } = useTasks();
   const { ledger, milk, queries } = useLedger();
   const animalName = useAnimalName();
-  const now = today();
+  const clock = useClock();
+  const now = clock.date;
+  const month = monthOf(now);
 
   const herd = animals.rows.filter(isActive);
-  const drops = herd.flatMap(a => {
-    const percent = a.status === 'milking' ? milkDrop(milk, a.id, now) : null;
-    return percent ? [{ animal: a, percent }] : [];
-  });
-  const due = reminders.rows
-    .filter(r => !r.done && r.due_date <= now)
-    .sort((a, b) => a.due_date.localeCompare(b.due_date));
+  const drops = useMemo(
+    () =>
+      animals.rows
+        .flatMap(animal => {
+          const percent = animal.status === 'milking' ? milkDrop(milk, animal.id, now) : null;
+          return percent ? [{ animal, percent }] : [];
+        })
+        .sort((a, b) => b.percent - a.percent),
+    [animals.rows, milk, now],
+  );
+  const { from, to } = monthRange(month, now);
+  const part = partOfDay(clock.hour);
+  const name = profile.name.trim();
 
   return (
     <Screen
       tab
       testID="today-screen"
-      title={t(greetingKey(), { name: profile.name })}
+      title={name ? t(`today.greet_${part}`, { name }) : t(`today.hello_${part}`)}
       headerRight={
         <HeaderButton
           testID="header-more-button"
@@ -73,18 +86,18 @@ export function TodayScreen() {
       }
       headerExtra={
         <Row wrap style={styles.headerExtra}>
-          <AppText color="onDarkSecondary">
+          <AppText color="onBrandSecondary">
             {[profile.farmName || profile.village, formatDate(now)].filter(Boolean).join(' · ')}
           </AppText>
-          <SyncStatus pending={pending} />
+          <SyncStatus pending={pending} onPress={() => nav.navigate('Backup')} />
         </Row>
       }
     >
-      <QueryBoundary queries={[animals.query, reminders.query, ...queries]}>
+      <QueryBoundary queries={[animals.query, ...taskQueries, ...queries]}>
         {herd.length ? (
           <>
-            <MilkCard />
-            {drops.map(({ animal, percent }) => (
+            <MilkCard now={clock} entries={milk} />
+            {drops.slice(0, MAX_DROPS).map(({ animal, percent }) => (
               <Notice
                 key={animal.id}
                 tone="warning"
@@ -100,7 +113,12 @@ export function TodayScreen() {
                 />
               </Notice>
             ))}
-            <FeedCard />
+            {drops.length > MAX_DROPS ? (
+              <AppText variant="caption">
+                {t('today.moreDrops', { n: drops.length - MAX_DROPS })}
+              </AppText>
+            ) : null}
+            <FeedCard now={now} />
           </>
         ) : (
           <EmptyState
@@ -117,15 +135,24 @@ export function TodayScreen() {
           action={t('common.seeAll')}
           onAction={() => nav.navigate('Reminders')}
         />
-        <Card>
-          {due.length ? (
-            due.map((r, i) => (
-              <Stack key={r.id}>
-                {i ? <Divider /> : null}
-                <ReminderRow reminder={r} />
-              </Stack>
-            ))
-          ) : (
+        <NotifyNotice canHide />
+        <Card testID="today-tasks">
+          {/* Late milk and low feed are shown on their own cards above. */}
+          {due.slice(0, MAX_REMINDERS).map((r, i) => (
+            <Stack key={r.id}>
+              {i ? <Divider /> : null}
+              <ReminderRow reminder={r} />
+            </Stack>
+          ))}
+          {due.length > MAX_REMINDERS ? (
+            <AppButton
+              testID="all-reminders"
+              variant="secondary"
+              label={t('today.showAll', { n: due.length })}
+              onPress={() => nav.navigate('Reminders')}
+            />
+          ) : null}
+          {due.length ? null : (
             <Row>
               <Icon name="check-circle-outline" size={26} color={colors.positive} />
               <AppText style={styles.flex}>{t('today.noReminders')}</AppText>
@@ -133,14 +160,14 @@ export function TodayScreen() {
           )}
         </Card>
 
-        <MonthWidget ledger={ledger} />
+        <MonthWidget items={ledger(from, to)} month={month} />
 
         <SectionHeader title={t('today.quick')} />
         <View style={styles.quick}>
           <Quick
-            icon="water-plus"
-            label={t('today.quickMilk')}
-            onPress={() => nav.navigate('MilkEntry')}
+            icon="moped"
+            label={t('khata.todayDelivery')}
+            onPress={() => nav.navigate('Deliveries')}
           />
           <Quick
             icon="cash-minus"
@@ -163,40 +190,15 @@ export function TodayScreen() {
   );
 }
 
-function MilkCard() {
+function MilkCard({ now, entries }: { now: Clock; entries: MilkEntry[] }) {
   const { t } = useTranslation();
   const nav = useNav();
-  const now = today();
-  const entries = useRows('milk_entries').rows.filter(e => e.date === now);
-  const session = (s: MilkSession) => {
-    const rows = entries.filter(e => e.session === s);
-    const done = rows.length > 0;
-    return (
-      <View
-        style={[styles.session, done && styles.sessionDone]}
-        accessible
-        accessibilityLabel={`${t(`session.${s}`)}: ${
-          done ? litres(sumLitres(rows)) : t('milk.notYet')
-        }`}
-      >
-        <Row gap="xs">
-          <Icon
-            name={done ? 'checkbox-marked' : 'checkbox-blank-outline'}
-            size={24}
-            color={done ? colors.primaryPressed : colors.borderStrong}
-          />
-          <AppText variant="bold" style={styles.shrink}>
-            {t(`session.${s}`)}
-          </AppText>
-        </Row>
-        {done ? (
-          <AppText variant="number">{litres(sumLitres(rows))}</AppText>
-        ) : (
-          <AppText color="textSecondary">{t('milk.notYet')}</AppText>
-        )}
-      </View>
-    );
-  };
+  const settings = useAppStore(s => s.notify);
+  const { sessions, next, total, yesterday } = useMemo(
+    () => milkToday(entries, now, settings),
+    [entries, now, settings],
+  );
+  const open = (session: MilkSession) => nav.navigate('MilkEntry', { session });
   return (
     <Card testID="milk-card">
       <Row between>
@@ -216,29 +218,80 @@ function MilkCard() {
         </Pressable>
       </Row>
       <Row style={styles.stretch}>
-        {session('morning')}
-        {session('evening')}
+        {sessions.map(m => (
+          <SessionTile key={m.session} milk={m} onPress={() => open(m.session)} />
+        ))}
       </Row>
+      {total || yesterday !== null ? (
+        <AppText variant="caption" testID="milk-totals">
+          {[
+            total ? t('today.milkTotal', { litres: litres(total) }) : null,
+            yesterday !== null ? t('today.milkYesterday', { litres: litres(yesterday) }) : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </AppText>
+      ) : null}
       <AppButton
         testID="add-milk"
-        icon="plus"
-        label={t('milk.add')}
-        onPress={() => nav.navigate('MilkEntry')}
+        variant={next.written ? 'secondary' : 'primary'}
+        icon={next.written ? 'pencil' : 'plus'}
+        label={next.written ? t('today.changeMilk') : t('milk.add')}
+        onPress={() => open(next.session)}
       />
     </Card>
   );
 }
 
-/** Shows the feed that will finish first. */
-function FeedCard() {
+/** Morning or evening: litres when written, a clear warning when it is late. */
+function SessionTile({ milk, onPress }: { milk: SessionMilk; onPress: () => void }) {
   const { t } = useTranslation();
+  const { session, written, late } = milk;
+  const text = written ? litres(milk.litres) : t(late ? 'today.milkLate' : 'milk.notYet');
+  return (
+    <Pressable
+      testID={`milk-${session}`}
+      accessibilityRole="button"
+      accessibilityLabel={`${t(`session.${session}`)}: ${text}`}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.session,
+        written && styles.sessionDone,
+        late && styles.sessionLate,
+        pressed && styles.quickPressed,
+      ]}
+    >
+      <Row gap="xs">
+        <Icon
+          name={written ? 'checkbox-marked' : late ? 'alert' : 'checkbox-blank-outline'}
+          size={24}
+          color={written ? colors.primaryPressed : late ? colors.warning : colors.borderStrong}
+        />
+        <AppText variant="bold" style={styles.shrink}>
+          {t(`session.${session}`)}
+        </AppText>
+      </Row>
+      <AppText
+        variant={written ? 'number' : 'body'}
+        color={written ? 'textPrimary' : late ? 'warning' : 'textSecondary'}
+      >
+        {text}
+      </AppText>
+    </Pressable>
+  );
+}
+
+/** Shows the feed that will finish first. */
+function FeedCard({ now }: { now: string }) {
+  const { t } = useTranslation();
+  const unit = useFeedUnit();
   const nav = useNav();
   const types = useRows('feed_types').rows;
   const txns = useRows('feed_stock_txns').rows;
   const plans = useRows('feed_plans').rows;
   const animals = useRows('animals').rows;
   const feeds = types
-    .map(type => ({ type, ...feedStatus(type.id, txns, plans, animals, today()) }))
+    .map(type => ({ type, ...feedStatus(type.id, txns, plans, animals, now) }))
     .sort((a, b) => (a.daysLeft ?? 9999) - (b.daysLeft ?? 9999));
   const first = feeds[0];
   const others = feeds.slice(1).filter(f => f.level !== 'ok').length;
@@ -267,7 +320,7 @@ function FeedCard() {
           <Row gap="xs">
             {tone === 'plain' ? null : <Icon name="alert" size={24} color={colors[tone]} />}
             <AppText variant="subheading" style={styles.shrink}>
-              {t('feed.leftOf', { name: first.type.name, qty: kg(first.stock) })}
+              {t('feed.leftOf', { name: first.type.name, qty: unit.qty(first.stock, first.type) })}
             </AppText>
           </Row>
           {first.daysLeft !== null && first.runsOut ? (
@@ -295,18 +348,34 @@ function FeedCard() {
   );
 }
 
-function MonthWidget({ ledger }: { ledger: ReturnType<typeof useLedger>['ledger'] }) {
+/** Profit of this month so far. Opens the money list. */
+function MonthWidget({ items, month }: { items: LedgerItem[]; month: string }) {
   const { t } = useTranslation();
-  const now = today();
-  const { from, to } = monthRange(monthOf(now), now);
-  const sum = totals(ledger(from, to));
+  const nav = useNav();
   return (
-    <DarkWidget testID="month-widget">
-      <AppText variant="subheading" color="onDark">
-        {t('today.thisMonth', { month: formatMonth(monthOf(now)) })}
-      </AppText>
-      <MoneySummary {...sum} />
-    </DarkWidget>
+    <Pressable
+      testID="open-money"
+      accessibilityRole="button"
+      accessibilityLabel={`${t('today.thisMonth', { month: formatMonth(month) })}, ${t(
+        'common.seeAll',
+      )}`}
+      onPress={() => nav.navigate('Tabs', { screen: 'Khata', params: { tab: 'money' } })}
+      style={({ pressed }) => pressed && styles.pressed}
+    >
+      <DarkWidget testID="month-widget">
+        <Row between>
+          <AppText variant="subheading" color="onBrand" style={styles.shrink}>
+            {t('today.thisMonth', { month: formatMonth(month) })}
+          </AppText>
+          <Icon name="chevron-right" size={26} color={colors.onBrand} />
+        </Row>
+        {items.length ? (
+          <MoneySummary {...totals(items)} />
+        ) : (
+          <AppText color="onBrand">{t('today.monthEmpty')}</AppText>
+        )}
+      </DarkWidget>
+    </Pressable>
   );
 }
 
@@ -329,6 +398,7 @@ function Quick({ icon, label, onPress }: { icon: IconName; label: string; onPres
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   shrink: { flexShrink: 1 },
+  pressed: { opacity: 0.85 },
   stretch: { alignItems: 'stretch' },
   headerExtra: { paddingHorizontal: spacing.sm, paddingBottom: spacing.sm, columnGap: spacing.md },
   link: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
@@ -341,6 +411,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  sessionLate: { backgroundColor: colors.warningTint, borderColor: colors.warning },
   sessionDone: { backgroundColor: colors.primaryTint, borderColor: colors.primary },
   quick: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   quickItem: {

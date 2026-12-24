@@ -1,7 +1,10 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
-import { Image, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import { apiErrorCode } from '@/api/client';
+import { REPORT_REASONS, reportListing, type Listing, type ReportReason } from '@/api/mandi';
 import {
   AppButton,
   AppText,
@@ -14,6 +17,7 @@ import {
   Icon,
   ListItem,
   Notice,
+  Photo,
   QueryBoundary,
   Row,
   Screen,
@@ -23,160 +27,172 @@ import {
   Stack,
   Tag,
   VerifiedBadge,
+  VideoPlayer,
 } from '@/components';
+import { refreshMandi, useListing } from '@/mandi/hooks';
 import type { AppStackParamList } from '@/navigation/types';
-import { useCommit, useRows } from '@/repositories/hooks';
-import { insert, type Listing } from '@/repositories/types';
+import { shownHealth } from '@/i18n/names';
 import { colors, radius, spacing } from '@/theme';
 import { callPhone } from '@/utils/contact';
 import { formatDate } from '@/utils/date';
 import { inr, litres } from '@/utils/format';
-import { newId } from '@/utils/id';
-import { MilkYield } from './ListingCard';
+import { MilkYield, PlaceLine, placeOf, useListingName } from './ListingCard';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'ListingDetail'>;
-const REPORT_REASONS = ['wrongDetails', 'notReal', 'askedMoney', 'other'] as const;
 
 export function ListingDetailScreen({ navigation, route }: Props) {
   const { t } = useTranslation();
-  const commit = useCommit();
-  const listings = useRows('listings');
-  const chats = useRows('chats');
+  const nameOf = useListingName();
+  const query = useListing(route.params.id);
   const [reporting, setReporting] = useState(false);
-  const [reason, setReason] = useState<(typeof REPORT_REASONS)[number]>('wrongDetails');
-  const listing = listings.rows.find(l => l.id === route.params.id);
+  const [reason, setReason] = useState<ReportReason>('wrongDetails');
+  const listing = query.data;
+  const gone = apiErrorCode(query.error) === 'not_found';
 
-  const openChat = async (l: Listing) => {
-    const old = chats.rows.find(c => c.listing_id === l.id);
-    if (old) return navigation.navigate('Chat', { id: old.id });
-    const id = newId();
-    if (
-      await commit([
-        insert('chats', { id, listing_id: l.id, person_name: l.seller_name, unread: 0 }),
-      ])
-    ) {
-      navigation.navigate('Chat', { id });
-    }
-  };
   const share = (l: Listing) =>
     Share.share({
-      message: t('mandi.shareText', {
-        name: [l.breed, t(`species.${l.species}`)].filter(Boolean).join(' '),
-        price: inr(l.price),
-        place: l.location ?? '',
-      }),
+      message: t('mandi.shareText', { name: nameOf(l), price: inr(l.price), place: placeOf(l) }),
     }).catch(() => showToast({ message: t('common.error'), tone: 'danger' }));
+  const report = async () => {
+    try {
+      await reportListing(route.params.id, reason);
+      showToast({ message: t('mandi.reportSent'), tone: 'success' });
+      await refreshMandi();
+    } catch (err) {
+      showToast({
+        message: t(apiErrorCode(err) === 'network' ? 'mandi.needInternet' : 'common.error'),
+        tone: 'danger',
+      });
+    }
+  };
 
-  const name = listing
-    ? [listing.breed, t(`species.${listing.species}`)].filter(Boolean).join(' ')
-    : t('tabs.mandi');
   return (
     <Screen
-      title={name}
+      title={listing ? nameOf(listing) : t('tabs.mandi')}
       testID="listing-detail-screen"
       footer={
-        listing && !listing.mine ? (
+        !listing || gone ? null : listing.mine ? (
+          <AppButton label={t('mandi.mine')} onPress={() => navigation.navigate('MyListings')} />
+        ) : (
           <Row wrap>
-            <AppButton
-              flex
-              icon="phone"
-              label={t('common.call')}
-              onPress={() => callPhone(listing.seller_phone)}
-            />
+            {listing.seller_phone && listing.status === 'active' ? (
+              <AppButton
+                flex
+                testID="call-seller"
+                icon="phone"
+                label={t('common.call')}
+                onPress={() => callPhone(listing.seller_phone!)}
+              />
+            ) : null}
             <AppButton
               flex
               testID="chat-seller"
-              variant="secondary"
+              variant={listing.seller_phone ? 'secondary' : 'primary'}
               icon="message-text"
               label={t('chat.chat')}
-              onPress={() => openChat(listing)}
+              onPress={() =>
+                navigation.navigate(
+                  'Chat',
+                  listing.chat_id ? { id: listing.chat_id } : { listingId: listing.id },
+                )
+              }
             />
           </Row>
-        ) : listing ? (
-          <AppButton label={t('mandi.mine')} onPress={() => navigation.navigate('MyListings')} />
-        ) : null
+        )
       }
     >
-      <QueryBoundary queries={[listings.query, chats.query]}>
-        {listing ? (
-          <>
-            <Carousel listing={listing} />
-            <Row between wrap>
-              <AppText variant="numberLg">{inr(listing.price)}</AppText>
-              {listing.listing_type === 'verified' ? <VerifiedBadge /> : null}
-            </Row>
-            <MilkYield listing={listing} />
-            <Card>
-              <ListItem
-                icon="account-circle"
-                title={listing.mine ? t('mandi.you') : listing.seller_name}
-                subtitle={[
-                  listing.location,
-                  listing.mine ? null : t('mandi.away', { km: listing.distance_km }),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              />
-            </Card>
-
-            {listing.listing_type === 'verified' ? (
-              <VerifiedCard listing={listing} />
-            ) : (
-              <Notice
-                tone="warning"
-                icon="alert"
-                title={t('mandi.generalTitle')}
-                text={t('mandi.generalText')}
-              />
-            )}
-
-            <SectionHeader title={t('mandi.details')} />
-            <Card>
-              <Detail label={t('mandi.age')} value={age(listing.age_months, t)} />
-              <Divider />
-              <Detail
-                label={t('mandi.calvings')}
-                value={listing.calvings === null ? t('mandi.notGiven') : String(listing.calvings)}
-              />
-              <Divider />
-              <Detail
-                label={t('status.pregnant')}
-                value={listing.pregnant ? t('common.yes') : t('common.no')}
-              />
-              {listing.description ? (
-                <>
-                  <Divider />
-                  <AppText>{listing.description}</AppText>
-                </>
+      {gone ? (
+        <EmptyState
+          art="mandi"
+          text={t('mandi.gone')}
+          action={t('common.back')}
+          onAction={navigation.goBack}
+        />
+      ) : (
+        <QueryBoundary
+          // An older answer is better than an error page.
+          queries={[{ ...query, isError: query.isError && !listing, refetch: query.refetch }]}
+        >
+          {listing ? (
+            <>
+              {listing.old ? (
+                <Notice tone="warning" icon="cloud-off-outline" text={t('mandi.offline')} />
               ) : null}
-            </Card>
+              <Carousel listing={listing} />
+              <Row between wrap>
+                <AppText variant="numberLg">{inr(listing.price)}</AppText>
+                {listing.status === 'sold' ? <Tag icon="check" label={t('chat.sold')} /> : null}
+                {listing.listing_type === 'verified' ? <VerifiedBadge /> : null}
+              </Row>
+              <MilkYield listing={listing} />
+              <Card>
+                <ListItem
+                  icon="account-circle"
+                  title={listing.mine ? t('mandi.you') : listing.seller_name}
+                />
+                <PlaceLine listing={listing} />
+                {listing.mine || listing.seller_phone ? null : (
+                  <AppText variant="caption">{t('mandi.noPhone')}</AppText>
+                )}
+              </Card>
 
-            {listing.mine ? null : <BuyerChecklist />}
-            <CowNotice species={listing.species} />
-            <AppButton
-              variant="secondary"
-              icon="share-variant"
-              label={t('mandi.share')}
-              onPress={() => share(listing)}
-            />
-            {listing.mine ? null : (
+              {listing.proof ? (
+                <VerifiedCard listing={listing} proof={listing.proof} />
+              ) : (
+                <Notice
+                  tone="warning"
+                  icon="alert"
+                  title={t('mandi.generalTitle')}
+                  text={t('mandi.generalText')}
+                />
+              )}
+
+              <SectionHeader title={t('mandi.details')} />
+              <Card>
+                <Detail label={t('mandi.age')} value={age(listing.age_months, t)} />
+                <Divider />
+                <Detail
+                  label={t('mandi.calvings')}
+                  value={listing.calvings === null ? t('mandi.notGiven') : String(listing.calvings)}
+                />
+                <Divider />
+                <Detail
+                  label={t('status.pregnant')}
+                  value={listing.pregnant ? t('common.yes') : t('common.no')}
+                />
+                {listing.description ? (
+                  <>
+                    <Divider />
+                    <AppText>{listing.description}</AppText>
+                  </>
+                ) : null}
+              </Card>
+
+              {listing.mine ? null : <BuyerChecklist />}
+              <CowNotice species={listing.species} />
               <AppButton
-                variant="text"
-                icon="flag-outline"
-                label={t('mandi.report')}
-                onPress={() => setReporting(true)}
+                variant="secondary"
+                icon="share-variant"
+                label={t('mandi.share')}
+                onPress={() => share(listing)}
               />
-            )}
-          </>
-        ) : (
-          <EmptyState
-            art="mandi"
-            text={t('mandi.gone')}
-            action={t('common.back')}
-            onAction={navigation.goBack}
-          />
-        )}
-      </QueryBoundary>
+              {listing.mine ? null : listing.reported ? (
+                <AppText variant="caption" center>
+                  {t('mandi.reported')}
+                </AppText>
+              ) : (
+                <AppButton
+                  testID="report"
+                  variant="text"
+                  icon="flag-outline"
+                  label={t('mandi.report')}
+                  onPress={() => setReporting(true)}
+                />
+              )}
+            </>
+          ) : null}
+        </QueryBoundary>
+      )}
       <ConfirmSheet
         danger
         visible={reporting}
@@ -184,7 +200,7 @@ export function ListingDetailScreen({ navigation, route }: Props) {
         title={t('mandi.report')}
         message={t('mandi.reportText')}
         confirmLabel={t('mandi.reportSend')}
-        onConfirm={() => showToast({ message: t('mandi.reportSoon') })}
+        onConfirm={() => report()}
       >
         <ChipGroup
           options={REPORT_REASONS.map(r => ({ value: r, label: t(`report.${r}`) }))}
@@ -196,7 +212,7 @@ export function ListingDetailScreen({ navigation, route }: Props) {
   );
 }
 
-const age = (months: number | null, t: ReturnType<typeof useTranslation>['t']) =>
+const age = (months: number | null, t: TFunction) =>
   months === null
     ? t('mandi.notGiven')
     : months < 12
@@ -219,9 +235,9 @@ function Carousel({ listing }: { listing: Listing }) {
   const { t } = useTranslation();
   const width = useWindowDimensions().width - spacing.md * 2;
   const [page, setPage] = useState(0);
-  const slides = [
-    ...(listing.photos.length ? listing.photos : [null]),
-    ...(listing.video ? ['video'] : []),
+  const slides: { uri: string | null; video?: boolean }[] = [
+    ...(listing.photos.length ? listing.photos.map(uri => ({ uri })) : [{ uri: null }]),
+    ...(listing.video ? [{ uri: listing.video, video: true }] : []),
   ];
   return (
     <View>
@@ -234,19 +250,10 @@ function Carousel({ listing }: { listing: Listing }) {
       >
         {slides.map((s, i) => (
           <View key={i} style={[styles.slide, { width }]}>
-            {s === 'video' ? (
-              <Stack center>
-                <Icon name="play-circle" size={72} color={colors.primary} />
-                <AppText variant="bold">{t('mandi.milkingVideo')}</AppText>
-                <AppText variant="caption">{t('mandi.videoSoon')}</AppText>
-              </Stack>
-            ) : s ? (
-              <Image
-                source={{ uri: s }}
-                style={styles.image}
-                resizeMode="cover"
-                resizeMethod="resize"
-              />
+            {s.uri && s.video ? (
+              <VideoPlayer uri={s.uri} label={t('mandi.milkingVideo')} />
+            ) : s.uri ? (
+              <Photo uri={s.uri} style={styles.image} />
             ) : (
               <SpeciesIcon species={listing.species} size={170} />
             )}
@@ -264,9 +271,15 @@ function Carousel({ listing }: { listing: Listing }) {
   );
 }
 
-function VerifiedCard({ listing }: { listing: Listing }) {
+function VerifiedCard({
+  listing,
+  proof,
+}: {
+  listing: Listing;
+  proof: NonNullable<Listing['proof']>;
+}) {
   const { t } = useTranslation();
-  const average = litres(listing.milk_per_day ?? 0);
+  const average = litres(proof.average);
   return (
     <Card testID="verified-card">
       <Row gap="xs">
@@ -280,21 +293,21 @@ function VerifiedCard({ listing }: { listing: Listing }) {
         <AppText>{t('mandi.verifiedAverage')}</AppText>
       </Stack>
       <BarChart
-        data={listing.daily_milk.map((value, i) => ({ label: String(i + 1), value }))}
+        data={proof.daily.map((value, i) => ({ label: String(i + 1), value }))}
         format={litres}
         summary={t('mandi.chartSummary', { average })}
       />
       <AppText variant="caption">{t('mandi.chartDays')}</AppText>
-      {listing.tracked_since ? (
+      {proof.tracked_since ? (
         <Tag
           icon="calendar-check"
-          label={t('mandi.trackedSince', { date: formatDate(listing.tracked_since) })}
+          label={t('mandi.trackedSince', { date: formatDate(proof.tracked_since) })}
         />
       ) : null}
-      {listing.vaccinations.length ? (
+      {proof.vaccinations.length ? (
         <Tag
           icon="needle"
-          label={t('mandi.vaccinated', { names: listing.vaccinations.join(', ') })}
+          label={t('mandi.vaccinated', { names: proof.vaccinations.map(shownHealth).join(', ') })}
         />
       ) : null}
       {listing.last_calving ? (
@@ -361,13 +374,13 @@ export function CowNotice({ species }: { species: Listing['species'] }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  carousel: { borderRadius: radius.lg, backgroundColor: colors.primaryTint },
+  carousel: { borderRadius: radius.lg, backgroundColor: colors.brandTint },
   slide: { height: 240, alignItems: 'center', justifyContent: 'center' },
   image: { width: '100%', height: '100%' },
   counter: {
     position: 'absolute',
     right: spacing.sm,
-    bottom: spacing.sm,
+    top: spacing.sm,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     borderRadius: radius.pill,

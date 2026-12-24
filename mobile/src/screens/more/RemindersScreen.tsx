@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { FlatList } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import {
+  AppButton,
   Card,
   ChipGroup,
   EmptyState,
@@ -11,21 +12,27 @@ import {
   SegmentedToggle,
   Stack,
 } from '@/components';
+import { useNav } from '@/navigation/useNav';
+import { NotifyNotice } from '@/notifications/NotifyNotice';
 import { useRows } from '@/repositories/hooks';
+import { useTasks } from '@/repositories/tasks';
 import type { ReminderType } from '@/repositories/types';
 import { REMINDER_ICONS } from '@/screens/animals/options';
+import { AutoTaskRow } from './AutoTaskRow';
 import { ReminderRow } from './ReminderRow';
 
 const TYPES = Object.keys(REMINDER_ICONS) as ReminderType[];
 
 export function RemindersScreen() {
   const { t } = useTranslation();
+  const nav = useNav();
+  const { auto, open } = useTasks();
   const { rows, query } = useRows('reminders');
   const [view, setView] = useState<'open' | 'done'>('open');
   const [type, setType] = useState<ReminderType | 'all'>('all');
-  const shown = rows
-    .filter(r => r.done === (view === 'done') && (type === 'all' || r.type === type))
-    .sort((a, b) => a.due_date.localeCompare(b.due_date) * (view === 'done' ? -1 : 1));
+  const done = () => rows.filter(r => r.done).sort((a, b) => b.due_date.localeCompare(a.due_date));
+  const shown = (view === 'done' ? done() : open).filter(r => type === 'all' || r.type === type);
+  const extra = view === 'open' && type === 'all' ? auto : [];
   return (
     <Screen title={t('reminders.title')} scroll={false} testID="reminders-screen">
       <FlatList
@@ -34,6 +41,14 @@ export function RemindersScreen() {
         contentContainerStyle={listContent}
         ListHeaderComponent={
           <Stack gap="md">
+            <NotifyNotice />
+            <AppButton
+              testID="open-notify-settings"
+              variant="secondary"
+              icon="bell-cog-outline"
+              label={t('notify.title')}
+              onPress={() => nav.navigate('NotifySettings')}
+            />
             <SegmentedToggle
               options={[
                 { value: 'open', label: t('reminders.open') },
@@ -55,15 +70,22 @@ export function RemindersScreen() {
               selected={[type]}
               onPress={setType}
             />
+            {extra.map(task => (
+              <Card key={task.kind === 'milk' ? task.session : task.feed.id}>
+                <AutoTaskRow task={task} />
+              </Card>
+            ))}
           </Stack>
         }
         ListEmptyComponent={
-          <QueryBoundary queries={[query]}>
-            <EmptyState
-              art="bell"
-              text={t(view === 'open' ? 'reminders.none' : 'reminders.noneDone')}
-            />
-          </QueryBoundary>
+          extra.length ? undefined : (
+            <QueryBoundary queries={[query]}>
+              <EmptyState
+                art="bell"
+                text={t(view === 'open' ? 'reminders.none' : 'reminders.noneDone')}
+              />
+            </QueryBoundary>
+          )
         }
         renderItem={({ item }) => (
           <Card>
