@@ -1,0 +1,157 @@
+/**
+ * Farm data stored in the on-device SQLite database (op-sqlite + Drizzle).
+ *
+ * - Every row belongs to the logged-in user's farm; list() only returns that farm's rows,
+ *   so a second account on the same phone never sees the first one's animals.
+ * - Every write sets updated_at = now, which is what src/sync/syncService.ts pushes.
+ * - Deletes are soft (deleted_at), so they sync and can be undone.
+ * - commit() runs all changes in one SQLite transaction: all are saved or none.
+ */
+import { and, eq, inArray, isNull } from 'drizzle-orm';
+import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
+import { db, getRawDb } from '@/db/client';
+import { kvGet } from '@/db/kv';
+import { syncTables } from '@/db/schema';
+import { getAppState } from '@/store/appStore';
+import { KEY_LAST_PUSHED } from '@/sync/syncService';
+import { newId, nowIso } from '@/utils/id';
+import type { BaseRow, Change, TableName, Tables, Undo } from './types';
+
+/** Tables whose rows live in SQLite. The rest still come from the sample-data repository. */
+export const SQLITE_TABLES = [
+  'animals',
+  'milk_entries',
+  'breeding_events',
+  'health_events',
+] as const;
+export type SqliteTableName = (typeof SQLITE_TABLES)[number];
+
+export const isSqliteTable = (table: TableName): table is SqliteTableName =>
+  (SQLITE_TABLES as readonly string[]).includes(table);
+
+type FarmTable = SQLiteTable & {
+  id: SQLiteColumn;
+  farm_id: SQLiteColumn;
+  deleted_at: SQLiteColumn;
+};
+
+const tableOf = (name: SqliteTableName) => syncTables[name] as unknown as FarmTable;
+
+/**
+ * The farm new rows belong to. In a development build with the server off there is no farm
+ * yet, so rows go to a local placeholder; the server rejects those if they are ever pushed.
+ */
+export function currentFarmId(): string {
+  const { farm, user } = getAppState();
+  return farm?.id ?? user?.farm_id ?? 'local';
+}
+
+type Statement = { sql: string; params: unknown[] };
+type Scalar = string | number | boolean | null;
+
+class SqliteRepository {
+  async list<K extends SqliteTableName>(name: K): Promise<Tables[K][]> {
+    const table = tableOf(name);
+    const rows = await db
+      .select()
+      .from(table)
+      .where(and(eq(table.farm_id, currentFarmId()), isNull(table.deleted_at)));
+    return rows as unknown as Tables[K][];
+  }
+
+  /** Rows as they are now, to put back on undo. */
+  private async snapshot(name: SqliteTableName, ids: string[]): Promise<Map<string, BaseRow>> {
+    if (!ids.length) return new Map();
+    const table = tableOf(name);
+    const rows = (await db.select().from(table).where(inArray(table.id, ids))) as BaseRow[];
+    return new Map(rows.map(r => [r.id, r]));
+  }
+
+  /** Builds the SQL for each change; checks every update target exists before writing. */
+  private async plan(changes: Change[]) {
+    const now = nowIso();
+    const farmId = currentFarmId();
+    const before = new Map<string, BaseRow>();
+    for (const name of new Set(changes.map(c => c.table as SqliteTableName))) {
+      const ids = changes.flatMap(c => (c.kind === 'update' && c.table === name ? [c.id] : []));
+      for (const [id, row] of await this.snapshot(name, ids)) before.set(`${name}:${id}`, row);
+    }
+
+    const done: { table: SqliteTableName; id: string; before: BaseRow | null }[] = [];
+    const statements: Statement[] = changes.map(c => {
+      const name = c.table as SqliteTableName;
+      const table = tableOf(name);
+      if (c.kind === 'insert') {
+        const id = c.row.id ?? newId();
+        done.push({ table: name, id, before: null });
+        return db
+          .insert(table)
+          .values({
+            ...c.row,
+            id,
+            farm_id: farmId,
+            created_at: now,
+            updated_at: now,
+            deleted_at: null,
+          } as never)
+          .toSQL();
+      }
+      const old = before.get(`${name}:${c.id}`);
+      if (!old) throw new Error(`No row ${c.id} in ${name}`);
+      done.push({ table: name, id: c.id, before: old });
+      return db
+        .update(table)
+        .set({ ...c.patch, updated_at: now } as never)
+        .where(eq(table.id, c.id))
+        .toSQL();
+    });
+    return { statements, done };
+  }
+
+  private async run(statements: Statement[]): Promise<void> {
+    await getRawDb().transaction(async tx => {
+      for (const s of statements) await tx.execute(s.sql, s.params as Scalar[]);
+    });
+  }
+
+  async commit(changes: Change[]): Promise<Undo> {
+    if (!changes.length) return async () => {};
+    const { statements, done } = await this.plan(changes);
+    await this.run(statements);
+
+    return async () => {
+      const now = nowIso();
+      // Put rows back as they were, newest change first. Undo is itself a change, so it
+      // gets a new updated_at and syncs like any other edit.
+      const undo = [...done].reverse().map(({ table: name, id, before }) => {
+        const table = tableOf(name);
+        const patch = before
+          ? { ...before, updated_at: now }
+          : { deleted_at: now, updated_at: now };
+        return db
+          .update(table)
+          .set(patch as never)
+          .where(eq(table.id, id))
+          .toSQL();
+      });
+      await this.run(undo);
+    };
+  }
+
+  /** Rows of this farm changed since the last successful push. */
+  async pendingCount(): Promise<number> {
+    const since = (await kvGet(KEY_LAST_PUSHED)) ?? new Date(0).toISOString();
+    const farmId = currentFarmId();
+    let n = 0;
+    for (const name of SQLITE_TABLES) {
+      const res = await getRawDb().execute(
+        `SELECT COUNT(*) AS n FROM "${name}" WHERE farm_id = ? AND updated_at > ?`,
+        [farmId, since],
+      );
+      n += Number(res.rows[0]?.n ?? 0);
+    }
+    return n;
+  }
+}
+
+export const sqliteRepository = new SqliteRepository();

@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { queryClient } from '@/api/queryClient';
 import { showToast } from '@/components/Toast';
+import { useAppStore } from '@/store/appStore';
 import { repository } from './index';
 import type { Change, TableName, Tables } from './types';
 
@@ -10,8 +11,11 @@ const EMPTY: never[] = [];
 
 /** Live list of one table. Screens re-render after every commit that touches it. */
 export function useRows<K extends TableName>(table: K) {
+  // The farm is part of the key, so logging in to another account never shows cached rows
+  // of the previous one. refreshTables() still matches by the ["rows", table] prefix.
+  const farmId = useAppStore(s => s.farm?.id ?? s.user?.farm_id ?? null);
   const query = useQuery({
-    queryKey: ['rows', table],
+    queryKey: ['rows', table, farmId],
     queryFn: () => repository.list(table),
     networkMode: 'always', // on-device data: never waits for the internet
     staleTime: Infinity,

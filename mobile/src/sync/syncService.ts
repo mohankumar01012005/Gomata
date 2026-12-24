@@ -19,7 +19,7 @@ import { syncTables, type SyncTableName } from '@/db/schema';
 import { getAppState } from '@/store/appStore';
 import { nowIso } from '@/utils/id';
 
-const KEY_LAST_PUSHED = 'sync.last_pushed_at';
+export const KEY_LAST_PUSHED = 'sync.last_pushed_at';
 const KEY_LAST_PULLED = 'sync.last_pulled_at';
 const EPOCH = new Date(0).toISOString();
 const PUSH_BATCH = 500; // must match server MAX_ROWS_PER_TABLE
