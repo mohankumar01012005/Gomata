@@ -518,6 +518,8 @@ function MoneyTab({ animal }: { animal: Animal }) {
   const transactions = useRows('transactions').rows;
   const feedTypes = useMoneyRows('feed_types').rows;
   const feedPlans = useMoneyRows('feed_plans').rows;
+  const feedTxns = useMoneyRows('feed_stock_txns').rows;
+  const animals = useRows('animals').rows;
   const now = today();
   const { from, to } = monthRange(monthOf(now), now);
   const m = animalMoney(animal, from, to, {
@@ -526,6 +528,8 @@ function MoneyTab({ animal }: { animal: Animal }) {
     transactions,
     feedTypes,
     feedPlans,
+    feedTxns,
+    animals,
     defaultRate: DEFAULT_MILK_RATE,
   });
   return (

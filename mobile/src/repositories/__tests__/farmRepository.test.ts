@@ -13,6 +13,7 @@ jest.mock('../sqliteRepository', () => ({
     list: jest.fn(async () => [{ id: 'real-cow' }]),
     commit: (...args: unknown[]) => mockSqliteCommit(...args),
     pendingCount: jest.fn(async () => 2),
+    resetFeedCatchUp: jest.fn(),
   },
 }));
 jest.mock('@/mocks/mockRepository', () => ({

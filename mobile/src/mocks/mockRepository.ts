@@ -7,8 +7,7 @@ import type {
   Tables,
   Undo,
 } from '@/repositories/types';
-import { newId, nowIso, todayLocal } from '@/utils/id';
-import { feedCatchUp } from '@/utils/feed';
+import { newId, nowIso } from '@/utils/id';
 import { buildSeed, emptyData, type Data } from './seed';
 
 const SNAPSHOT_KEY = 'mock.data.v1';
@@ -23,7 +22,6 @@ class MockRepository implements FarmRepository {
   private loading: Promise<Data> | null = null;
   private lastSync = nowIso();
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
-  private caughtUpOn: string | null = null;
 
   private load(): Promise<Data> {
     if (this.data) return Promise.resolve(this.data);
@@ -38,27 +36,8 @@ class MockRepository implements FarmRepository {
     return this.loading;
   }
 
-  private async ready(): Promise<Data> {
-    const data = await this.load();
-    const today = todayLocal();
-    if (this.caughtUpOn !== today) {
-      this.caughtUpOn = today;
-      // Take each past day's feed out of stock, using the plan as it is now.
-      const live = <K extends TableName>(t: K) => alive(data[t]);
-      const missing = feedCatchUp(
-        live('feed_types'),
-        live('feed_stock_txns'),
-        live('feed_plans'),
-        live('animals'),
-        today,
-      );
-      this.apply(data, missing);
-    }
-    return data;
-  }
-
   async list<K extends TableName>(table: K): Promise<Tables[K][]> {
-    return alive((await this.ready())[table]);
+    return alive((await this.load())[table]);
   }
 
   /** Returns the rows as they were before, for undo. */
@@ -95,7 +74,7 @@ class MockRepository implements FarmRepository {
   }
 
   async commit(changes: Change[]): Promise<Undo> {
-    const data = await this.ready();
+    const data = await this.load();
     const done = this.apply(data, changes);
     this.saveSoon();
     return async () => {
@@ -115,7 +94,7 @@ class MockRepository implements FarmRepository {
   }
 
   async pendingCount(): Promise<number> {
-    const data = await this.ready();
+    const data = await this.load();
     return Object.values(data).reduce(
       (n, rows) => n + (rows as BaseRow[]).filter(r => r.updated_at > this.lastSync).length,
       0,
@@ -124,7 +103,7 @@ class MockRepository implements FarmRepository {
 
   /** Pretends to sync. The real push and pull live in src/sync/syncService.ts. */
   async sync(): Promise<void> {
-    await this.ready();
+    await this.load();
     await new Promise<void>(resolve => setTimeout(resolve, 800));
     this.lastSync = nowIso();
   }
@@ -133,7 +112,6 @@ class MockRepository implements FarmRepository {
   async reset(withSample: boolean): Promise<void> {
     await this.load();
     this.data = withSample ? buildSeed() : emptyData();
-    this.caughtUpOn = null;
     this.saveSoon();
   }
 

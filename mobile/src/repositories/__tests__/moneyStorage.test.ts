@@ -1,9 +1,11 @@
 /// <reference types="node" />
-/** Money and udhaar against a real SQLite database (Node's own), built from our migrations. */
+/** Money, udhaar and feed against a real SQLite database (Node's own), built from our migrations. */
 import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { totals, buildLedger, udhaarByPerson } from '@/utils/money';
+import { stockOf } from '@/utils/feed';
+import { todayLocal } from '@/utils/id';
 import { insert, remove, update } from '../types';
 
 const mockDb = new DatabaseSync(':memory:');
@@ -66,7 +68,56 @@ beforeAll(() => {
 });
 beforeEach(() => {
   mockSession.farm.id = 'farm-1';
-  mockDb.exec('DELETE FROM transactions; DELETE FROM udhaar;');
+  mockDb.exec('DELETE FROM transactions; DELETE FROM udhaar; DELETE FROM milk_entries;');
+});
+
+describe('feed in SQLite', () => {
+  const setUp = () =>
+    repo.commit([
+      insert('animals', {
+        id: 'cow',
+        species: 'cow',
+        name: 'Gauri',
+        breed: null,
+        tag_no: null,
+        birth_date: null,
+        photo_url: null,
+        status: 'milking',
+        mother_id: null,
+        purchase_price: null,
+        purchase_date: null,
+      }),
+      insert('feed_types', { id: 'd', name: 'Dhaana', unit: 'kg', price_per_unit: 20 }),
+      insert('feed_plans', {
+        feed_type_id: 'd',
+        animal_id: null,
+        group_status: 'milking',
+        qty_per_day: 4,
+      }),
+    ]);
+  const buy = (qty: number) =>
+    insert('feed_stock_txns', {
+      feed_type_id: 'd',
+      type: 'purchase',
+      qty,
+      amount: 2000,
+      date: todayLocal(),
+      shop_name: null,
+      paid: true,
+    });
+  const stock = async () => stockOf('d', await repo.list('feed_stock_txns'));
+
+  it("takes today's feed out once, also when read twice at the same time", async () => {
+    await setUp();
+    expect(await stock()).toBe(0);
+    const undo = await repo.commit([buy(100)]);
+    expect(await Promise.all([stock(), stock()])).toEqual([96, 96]);
+    repo.resetFeedCatchUp(); // as after a sync
+    expect(await stock()).toBe(96);
+    expect((await repo.list('feed_stock_txns')).filter(r => r.type === 'consume')).toHaveLength(1);
+    await undo();
+    expect(await stock()).toBe(0);
+  });
 });
 
 describe('money in SQLite', () => {

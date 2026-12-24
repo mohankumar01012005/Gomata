@@ -10,7 +10,7 @@ import type {
 } from '@/repositories/types';
 import { breedingReminders, eligibility, milkDrop } from '../animals';
 import { addDays, addMonths, daysBetween, today } from '../date';
-import { dailyNeed, feedCatchUp, feedForecast, stockOf } from '../feed';
+import { dailyNeed, feedCatchUp, feedCostOfAnimal, feedForecast, stockOf } from '../feed';
 import { groupIndian, inr } from '../format';
 import { billFor, buildLedger, customerDues, monthRange, totals, udhaarByPerson } from '../money';
 import { pressKey } from '../numberInput';
@@ -89,6 +89,66 @@ describe('feed', () => {
     expect(
       stockOf('d', [...txns, ...added.map(c => (c.kind === 'insert' ? c.row : {}) as FeedTxn)]),
     ).toBe(60);
+  });
+});
+
+describe('feed that runs out or starts late', () => {
+  const cow = (id: string) => ({ ...base, id, status: 'milking', species: 'cow' } as Animal);
+  const type = { ...base, id: 'd', name: 'Dhaana', unit: 'kg', price_per_unit: 20 };
+  const txn = (kind: FeedTxn['type'], qty: number, date: string) =>
+    ({ ...base, id: date + kind, feed_type_id: 'd', type: kind, qty, date } as FeedTxn);
+  const plan = (created_at: string, animal_id: string | null = null, qty_per_day = 10) =>
+    ({
+      ...base,
+      id: `p${animal_id}`,
+      created_at,
+      feed_type_id: 'd',
+      animal_id,
+      group_status: animal_id ? null : 'milking',
+      qty_per_day,
+    } as FeedPlan);
+  const rows = (txns: FeedTxn[], plans: FeedPlan[], herd = [cow('a')]) =>
+    feedCatchUp([type], txns, plans, herd, NOW).map(
+      c => (c.kind === 'insert' ? c.row : {}) as unknown as FeedTxn,
+    );
+
+  it('stops at zero, so a new bag is not eaten by old days', () => {
+    const old = [txn('purchase', 25, '2026-12-10')];
+    const used = rows(old, [plan('')]);
+    expect(used.map(r => [r.date, r.qty])).toEqual([
+      ['2026-12-10', 10],
+      ['2026-12-11', 10],
+      ['2026-12-12', 5],
+    ]);
+    const bought = [...old, ...used, txn('purchase', 50, NOW)];
+    expect(stockOf('d', bought)).toBe(50);
+    const next = rows(bought, [plan('')]);
+    expect(next.map(r => [r.date, r.qty])).toEqual([[NOW, 10]]);
+  });
+  it('counts a correction above the stock as empty, not as a debt', () => {
+    const txns = [txn('purchase', 10, '2026-12-19'), txn('consume', 30, '2026-12-19')];
+    expect(stockOf('d', [...txns, txn('purchase', 50, NOW)])).toBe(50);
+  });
+  it('uses nothing before the day the plan was made', () => {
+    const used = rows([txn('adjust', 100, '2026-12-01')], [plan('2026-12-20T06:00:00.000Z')]);
+    expect(used.map(r => r.date)).toEqual(['2026-12-20', NOW]);
+  });
+  it('gives the same rows the same ids on every phone', () => {
+    const make = () => rows([txn('purchase', 100, '2026-12-19')], [plan('')]).map(r => r.id);
+    expect(make()).toEqual(make());
+    expect(new Set(make()).size).toBe(3);
+    expect(make()[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5/);
+  });
+  it('charges an animal only its share of what was used', () => {
+    const data = {
+      feedTypes: [type],
+      feedPlans: [plan(''), plan('', 'b', 30)],
+      feedTxns: [txn('consume', 40, '2026-12-20'), txn('consume', 20, NOW)],
+      animals: [cow('a'), cow('b')],
+    };
+    // 60 kg at 20 rupees: one quarter for a, three quarters for b. Not the whole month.
+    expect(feedCostOfAnimal(cow('a'), '2026-12-01', NOW, data)).toBe(300);
+    expect(feedCostOfAnimal(cow('b'), '2026-12-01', NOW, data)).toBe(900);
   });
 });
 

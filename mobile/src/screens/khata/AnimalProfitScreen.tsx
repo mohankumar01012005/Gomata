@@ -33,6 +33,7 @@ export function AnimalProfitScreen() {
   const tx = useRows('transactions');
   const feedTypes = useMoneyRows('feed_types');
   const feedPlans = useMoneyRows('feed_plans');
+  const feedTxns = useMoneyRows('feed_stock_txns');
   const [month, setMonth] = useState(monthOf(today()));
 
   const list = useMemo(() => {
@@ -47,11 +48,22 @@ export function AnimalProfitScreen() {
           transactions: tx.rows,
           feedTypes: feedTypes.rows,
           feedPlans: feedPlans.rows,
+          feedTxns: feedTxns.rows,
+          animals: animals.rows,
           defaultRate: DEFAULT_MILK_RATE,
         }),
       }))
       .sort((a, b) => b.profit - a.profit);
-  }, [month, animals.rows, milk.rows, health.rows, tx.rows, feedTypes.rows, feedPlans.rows]);
+  }, [
+    month,
+    animals.rows,
+    milk.rows,
+    health.rows,
+    tx.rows,
+    feedTypes.rows,
+    feedPlans.rows,
+    feedTxns.rows,
+  ]);
 
   return (
     <Screen title={t('money.perAnimal')} scroll={false} testID="animal-profit-screen">

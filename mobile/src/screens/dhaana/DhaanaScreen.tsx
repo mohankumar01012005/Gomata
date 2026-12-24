@@ -14,6 +14,7 @@ import {
   QueryBoundary,
   Row,
   Screen,
+  SegmentedToggle,
   Stack,
   Stat,
   Tag,
@@ -25,12 +26,14 @@ import { colors } from '@/theme';
 import { averageLitres } from '@/utils/animals';
 import { addDays, formatDate, today } from '@/utils/date';
 import { consumeRow, feedCostPerDay, feedStatus, type FeedStatus } from '@/utils/feed';
-import { inr, inrRate, kg } from '@/utils/format';
+import { inr, inrRate } from '@/utils/format';
+import { useFeedUnit } from './units';
 
 export function DhaanaScreen() {
   const { t } = useTranslation();
   const nav = useNav();
   const commit = useCommit();
+  const unit = useFeedUnit();
   const types = useRows('feed_types');
   const txns = useRows('feed_stock_txns');
   const plans = useRows('feed_plans');
@@ -39,22 +42,38 @@ export function DhaanaScreen() {
   const [correcting, setCorrecting] = useState<FeedType | null>(null);
   const [used, setUsed] = useState(0);
   const now = today();
+  const yesterday = addDays(now, -1);
+  const [day, setDay] = useState<'today' | 'yesterday'>('today');
 
   const perDay = feedCostPerDay(types.rows, plans.rows, animals.rows);
   const milkPerDay = averageLitres(milk.rows, addDays(now, -7), addDays(now, -1));
-  const usedToday = (id: string) =>
-    txns.rows.find(x => x.feed_type_id === id && x.type === 'consume' && x.date === now);
+  const rowOn = (id: string, date: string) =>
+    txns.rows.find(x => x.feed_type_id === id && x.type === 'consume' && x.date === date);
+  const openCorrection = (type: FeedType, on: 'today' | 'yesterday') => {
+    const row = rowOn(type.id, on === 'today' ? now : yesterday);
+    const planned = feedStatus(type.id, txns.rows, plans.rows, animals.rows, now).perDay;
+    setUsed(row?.qty ?? (on === 'today' ? planned : 0));
+    setDay(on);
+    setCorrecting(type);
+  };
+  const hadYesterday =
+    !!correcting && txns.rows.some(x => x.feed_type_id === correcting.id && x.date <= yesterday);
 
   const saveCorrection = () => {
     if (!correcting) return;
-    const row = usedToday(correcting.id);
+    const date = day === 'today' ? now : yesterday;
+    const row = rowOn(correcting.id, date);
     void commit(
       [
         row
           ? update('feed_stock_txns', row.id, { qty: used })
-          : insert('feed_stock_txns', consumeRow(correcting.id, used, now)),
+          : insert('feed_stock_txns', consumeRow(correcting.id, used, date)),
       ],
-      t('feed.corrected', { name: correcting.name, qty: kg(used) }),
+      t('feed.corrected', {
+        name: correcting.name,
+        day: t(`common.${day}`),
+        qty: unit.qty(used, correcting),
+      }),
     );
     setCorrecting(null);
   };
@@ -80,11 +99,7 @@ export function DhaanaScreen() {
                 key={type.id}
                 type={type}
                 status={feedStatus(type.id, txns.rows, plans.rows, animals.rows, now)}
-                onCorrect={() => {
-                  const status = feedStatus(type.id, txns.rows, plans.rows, animals.rows, now);
-                  setUsed(usedToday(type.id)?.qty ?? status.perDay);
-                  setCorrecting(type);
-                }}
+                onCorrect={() => openCorrection(type, 'today')}
               />
             ))}
             <AppButton
@@ -124,9 +139,19 @@ export function DhaanaScreen() {
           />
         }
       >
+        {correcting && hadYesterday ? (
+          <SegmentedToggle
+            options={[
+              { value: 'today', label: t('common.today') },
+              { value: 'yesterday', label: t('common.yesterday') },
+            ]}
+            value={day}
+            onChange={on => openCorrection(correcting, on)}
+          />
+        ) : null}
         <NumberStepper
-          label={t('feed.usedToday')}
-          unit="kg"
+          label={t('feed.used')}
+          unit={unit.many(correcting ?? undefined)}
           step={correcting && used < 2 ? 0.1 : 1}
           max={9999}
           value={used}
@@ -148,6 +173,7 @@ function FeedCard({
 }) {
   const { t } = useTranslation();
   const nav = useNav();
+  const unit = useFeedUnit();
   const { level, daysLeft, runsOut, stock, perDay } = status;
   const tone = level === 'critical' ? 'danger' : level === 'low' ? 'warning' : null;
   return (
@@ -167,7 +193,7 @@ function FeedCard({
       </Row>
       <Row between top>
         <Stack gap="xs" flex>
-          <AppText variant="number">{kg(stock)}</AppText>
+          <AppText variant="number">{unit.qty(stock, type)}</AppText>
           <AppText variant="caption">{t('feed.left')}</AppText>
         </Stack>
         <Stack gap="xs" flex>
@@ -180,7 +206,7 @@ function FeedCard({
       <ProgressBar value={(daysLeft ?? 0) / 30} tone={tone ?? 'primary'} />
       <AppText style={styles.line}>
         {runsOut
-          ? t('feed.usesRunsOut', { qty: kg(perDay), date: formatDate(runsOut) })
+          ? t('feed.usesRunsOut', { qty: unit.qty(perDay, type), date: formatDate(runsOut) })
           : t('feed.noPlan')}
       </AppText>
       <Row wrap>

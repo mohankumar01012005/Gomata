@@ -29,8 +29,9 @@ import { useAppStore } from '@/store/appStore';
 import { colors, radius, spacing } from '@/theme';
 import { isActive, milkDrop, sumLitres } from '@/utils/animals';
 import { formatDate, formatMonth, monthOf, today } from '@/utils/date';
+import { useFeedUnit } from '@/screens/dhaana/units';
 import { feedStatus } from '@/utils/feed';
-import { kg, litres } from '@/utils/format';
+import { litres } from '@/utils/format';
 import { monthRange, totals } from '@/utils/money';
 
 const greetingKey = () => {
@@ -232,6 +233,7 @@ function MilkCard() {
 /** Shows the feed that will finish first. */
 function FeedCard() {
   const { t } = useTranslation();
+  const unit = useFeedUnit();
   const nav = useNav();
   const types = useRows('feed_types').rows;
   const txns = useRows('feed_stock_txns').rows;
@@ -267,7 +269,7 @@ function FeedCard() {
           <Row gap="xs">
             {tone === 'plain' ? null : <Icon name="alert" size={24} color={colors[tone]} />}
             <AppText variant="subheading" style={styles.shrink}>
-              {t('feed.leftOf', { name: first.type.name, qty: kg(first.stock) })}
+              {t('feed.leftOf', { name: first.type.name, qty: unit.qty(first.stock, first.type) })}
             </AppText>
           </Row>
           {first.daysLeft !== null && first.runsOut ? (

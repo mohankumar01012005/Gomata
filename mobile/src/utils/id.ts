@@ -1,7 +1,12 @@
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4, v5 as uuidv5 } from 'uuid';
 
 /** Client-generated primary key (UUID v4). Requires react-native-get-random-values (index.js). */
 export const newId = (): string => uuidv4();
+
+const FEED_USE = '0f0c7a52-6d0b-4c58-9d0e-3f6f4f1b8a11';
+/** Same feed and day give the same id on every phone. */
+export const feedUseId = (feedId: string, date: string): string =>
+  uuidv5(`${feedId}:${date}`, FEED_USE);
 
 /** ISO-8601 timestamp used for created_at / updated_at / deleted_at. */
 export const nowIso = (): string => new Date().toISOString();

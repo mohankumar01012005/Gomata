@@ -14,12 +14,16 @@ import { kvGet } from '@/db/kv';
 import { syncTables } from '@/db/schema';
 import { getAppState } from '@/store/appStore';
 import { KEY_LAST_PUSHED } from '@/sync/syncService';
-import { newId, nowIso } from '@/utils/id';
+import { feedCatchUp } from '@/utils/feed';
+import { newId, nowIso, todayLocal } from '@/utils/id';
 import type { BaseRow, Change, TableName, Tables, Undo } from './types';
 
 /** Tables whose rows live in SQLite. The rest still come from the sample-data repository. */
 export const SQLITE_TABLES = [
   'animals',
+  'feed_types',
+  'feed_plans',
+  'feed_stock_txns',
   'milk_entries',
   'breeding_events',
   'health_events',
@@ -48,11 +52,70 @@ export function currentFarmId(): string {
   return farm?.id ?? user?.farm_id ?? 'local';
 }
 
+/** A change in one of these can change how much feed is used today. */
+const FEED_TABLES: TableName[] = ['animals', 'feed_types', 'feed_plans', 'feed_stock_txns'];
+
 type Statement = { sql: string; params: unknown[] };
 type Scalar = string | number | boolean | null;
 
 class SqliteRepository {
+  private feed: { key: string; done: Promise<void> } | null = null;
+
   async list<K extends SqliteTableName>(name: K): Promise<Tables[K][]> {
+    if (name === 'feed_stock_txns') await this.catchUpFeed();
+    return this.rows(name);
+  }
+
+  /** Takes each past day's feed out of stock. Runs once a day, and again after feed changes. */
+  private catchUpFeed(): Promise<void> {
+    const today = todayLocal();
+    const key = `${currentFarmId()}:${today}`;
+    if (this.feed?.key === key) return this.feed.done;
+    const done = this.addMissingFeedUse(today).catch(err => {
+      this.feed = null;
+      throw err;
+    });
+    this.feed = { key, done };
+    return done;
+  }
+
+  /** Call after rows changed outside commit(), such as after a sync. */
+  resetFeedCatchUp(): void {
+    this.feed = null;
+  }
+
+  private async addMissingFeedUse(today: string): Promise<void> {
+    const farmId = currentFarmId();
+    const [types, txns, plans, animals] = await Promise.all([
+      this.rows('feed_types'),
+      this.rows('feed_stock_txns'),
+      this.rows('feed_plans'),
+      this.rows('animals'),
+    ]);
+    const now = nowIso();
+    const table = tableOf('feed_stock_txns');
+    const statements = feedCatchUp(types, txns, plans, animals, today).flatMap(c =>
+      c.kind === 'insert'
+        ? [
+            db
+              .insert(table)
+              .values({
+                ...c.row,
+                farm_id: farmId,
+                created_at: now,
+                updated_at: now,
+                deleted_at: null,
+              } as never)
+              // Already there, for example synced from another phone: keep that one.
+              .onConflictDoNothing()
+              .toSQL(),
+          ]
+        : [],
+    );
+    if (statements.length) await this.run(statements);
+  }
+
+  private async rows<K extends SqliteTableName>(name: K): Promise<Tables[K][]> {
     const table = tableOf(name);
     const rows = await db
       .select()
@@ -120,6 +183,8 @@ class SqliteRepository {
     if (!changes.length) return async () => {};
     const { statements, done } = await this.plan(changes);
     await this.run(statements);
+    const feedChanged = changes.some(c => FEED_TABLES.includes(c.table));
+    if (feedChanged) this.resetFeedCatchUp();
 
     return async () => {
       const now = nowIso();
@@ -137,11 +202,13 @@ class SqliteRepository {
           .toSQL();
       });
       await this.run(undo);
+      if (feedChanged) this.resetFeedCatchUp();
     };
   }
 
   /** Rows of this farm changed since the last successful push. */
   async pendingCount(): Promise<number> {
+    await this.catchUpFeed();
     const since = (await kvGet(KEY_LAST_PUSHED)) ?? new Date(0).toISOString();
     const farmId = currentFarmId();
     let n = 0;

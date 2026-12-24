@@ -46,7 +46,10 @@ class FarmDataRepository implements FarmRepository {
   /** Real push/pull for the SQLite tables (needs a server login), then the sample data. */
   async sync(): Promise<void> {
     const { token } = getAppState();
-    if (token && token !== 'dev-offline') await syncNow();
+    if (token && token !== 'dev-offline') {
+      await syncNow();
+      sqliteRepository.resetFeedCatchUp();
+    }
     await mockRepository.sync();
   }
 }

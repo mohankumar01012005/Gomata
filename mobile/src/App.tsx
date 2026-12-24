@@ -17,6 +17,7 @@ import { initDb } from '@/db';
 import i18n from '@/i18n';
 import { RootNavigator } from '@/navigation/RootNavigator';
 import { useAppStore } from '@/store/appStore';
+import { useNewDayRefresh } from '@/repositories/hooks';
 import { useConnectionWatcher } from '@/store/connection';
 import { colors, spacing } from '@/theme';
 
@@ -86,6 +87,7 @@ function onNavigate(state: NavigationState | undefined) {
 export default function App() {
   const { state, retry } = useBootstrap();
   useConnectionWatcher();
+  useNewDayRefresh();
 
   return (
     <SafeAreaProvider>

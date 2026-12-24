@@ -3,6 +3,7 @@ import type {
   BreedingEvent,
   BreedingType,
   FeedPlan,
+  FeedTxn,
   FeedType,
   HealthEvent,
   MilkEntry,
@@ -10,7 +11,7 @@ import type {
   Species,
   Transaction,
 } from '@/repositories/types';
-import { addDays, daysBetween } from './date';
+import { addDays } from './date';
 import { feedCostOfAnimal } from './feed';
 
 export { isActive } from './feed';
@@ -168,6 +169,8 @@ export function animalMoney(
     transactions: Transaction[];
     feedTypes: FeedType[];
     feedPlans: FeedPlan[];
+    feedTxns: FeedTxn[];
+    animals: Animal[];
     defaultRate: number;
   },
 ): AnimalMoney {
@@ -180,8 +183,7 @@ export function animalMoney(
   const vet = between(data.health, from, to)
     .filter(h => h.animal_id === animal.id)
     .reduce((n, h) => n + (h.cost ?? 0), 0);
-  const feed =
-    feedCostOfAnimal(animal, data.feedTypes, data.feedPlans) * (daysBetween(from, to) + 1);
+  const feed = feedCostOfAnimal(animal, from, to, data);
   const otherIncome = total('income');
   const otherExpense = total('expense');
   return {

@@ -184,7 +184,7 @@
   },
   "dev": {
     "title": "Sample data (development only)",
-    "text": "Animals, milk, money, udhaar, breeding and health records are real: saved on this phone and synced to the server. Customers, feed and Mandi still use sample data, which is left out of the money totals.",
+    "text": "Animals, milk, money, udhaar, feed, breeding and health records are real: saved on this phone and synced to the server. Customers, reminders and Mandi still use sample data, which is left out of the money totals.",
     "load": "Load the sample farm",
     "clear": "Clear everything (see empty screens)"
   },
@@ -393,24 +393,27 @@
     "planSaved": "Feed plan saved",
     "byGroup": "By group",
     "byAnimal": "By animal",
-    "groupHint": "Kg for each animal, each day",
+    "groupHint": "How many {{unit}} for each animal, each day",
     "animalHint": "Change only the animals that eat more or less than their group",
     "group": "{{group}} ({{n}})",
     "totalNeed": "Needed each day",
-    "correct": "Used a different amount today",
-    "correctShort": "Change today",
-    "usedToday": "Used today",
-    "corrected": "{{name}} today: {{qty}}",
+    "correct": "Used a different amount",
+    "correctShort": "Change amount used",
+    "corrected": "{{name}}, {{day}}: {{qty}}",
     "manage": "Feed types and prices",
     "addType": "Add feed type",
     "editType": "Edit feed type",
     "typeName": "Feed name",
     "duplicate": "You already have this feed",
-    "pricePerKg": "{{price}} per kg",
-    "pricePerKgLabel": "Price per kg",
     "noPrice": "No price yet",
     "askDelete": "Delete {{name}}?",
-    "deleteText": "It will be removed from your feed list and plan. Past costs stay in Money."
+    "deleteText": "It will be removed from your feed list and plan. Past costs stay in Money.",
+    "used": "Used",
+    "unit": "Measured in",
+    "openingStock": "How much do you have now? (optional)",
+    "pricePerUnit": "{{price}} per {{unit}}",
+    "pricePerUnitLabel": "Price per {{unit}}",
+    "totalQty": "Total amount"
   },
   "khata": {
     "customers": "Customers",
@@ -774,5 +777,15 @@
     "wrongDetails": "Email or password is wrong. Please check and try again.",
     "emailTaken": "This email already has an account. Please log in.",
     "tooMany": "Too many tries. Please wait 15 minutes and try again."
+  },
+  "unit": {
+    "kg": "kg",
+    "litre": "litre",
+    "bundle": "bundle"
+  },
+  "units": {
+    "kg": "kg",
+    "litre": "litres",
+    "bundle": "bundles"
   }
 }

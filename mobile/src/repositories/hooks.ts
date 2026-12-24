@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AppState } from 'react-native';
 import { queryClient } from '@/api/queryClient';
 import { showToast } from '@/components/Toast';
 import { useAppStore } from '@/store/appStore';
+import { todayLocal } from '@/utils/id';
 import { repository } from './index';
 import type { Change, TableName, Tables } from './types';
 
@@ -34,10 +36,28 @@ export function usePendingCount(): number {
 }
 
 export async function refreshTables(tables?: Iterable<TableName>): Promise<void> {
-  const jobs = tables
-    ? [...new Set(tables)].map(t => queryClient.invalidateQueries({ queryKey: ['rows', t] }))
+  const names = tables ? new Set(tables) : null;
+  // A new plan, feed or animal also changes what is used from stock today.
+  if (names?.has('feed_plans') || names?.has('feed_types') || names?.has('animals')) {
+    names.add('feed_stock_txns');
+  }
+  const jobs = names
+    ? [...names].map(t => queryClient.invalidateQueries({ queryKey: ['rows', t] }))
     : [queryClient.invalidateQueries({ queryKey: ['rows'] })];
   await Promise.all([...jobs, queryClient.invalidateQueries({ queryKey: ['pending'] })]);
+}
+
+/** The app was left open overnight: take the new day's feed out of stock. */
+export function useNewDayRefresh() {
+  useEffect(() => {
+    let day = todayLocal();
+    const sub = AppState.addEventListener('change', s => {
+      if (s !== 'active' || day === todayLocal()) return;
+      day = todayLocal();
+      void refreshTables(['feed_stock_txns']);
+    });
+    return () => sub.remove();
+  }, []);
 }
 
 /**

@@ -17,6 +17,7 @@ export const inr = (n: number): string => {
 export const inrRate = (n: number): string => `₹${groupIndian(round(n, 1))}`;
 
 export const litres = (n: number): string => `${groupIndian(round(n, 1))} L`;
-/** Whole kilos from 100 up, where 0.2 kg does not matter. */
-export const kg = (n: number): string => `${groupIndian(round(n, n >= 100 ? 0 : 1))} kg`;
+/** Feed amount without its unit. Whole numbers from 100 up; small ones keep 2 decimals. */
+export const feedAmount = (n: number): string =>
+  groupIndian(round(n, n >= 100 ? 0 : n < 1 ? 2 : 1));
 export const oneDecimal = (n: number): number => round(n, 1);
