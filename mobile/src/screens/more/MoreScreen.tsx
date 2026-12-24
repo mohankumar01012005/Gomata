@@ -25,6 +25,7 @@ type Simple = {
 interface Item {
   icon: IconName;
   title: string;
+  /** Rows without `to` are still to come: there it says what they will do. */
   subtitle?: string;
   to?: Simple;
 }
@@ -47,7 +48,7 @@ export function MoreScreen() {
             testID={item.to ? `more-${item.to}` : undefined}
             icon={item.icon}
             title={item.title}
-            subtitle={item.to ? item.subtitle : t('common.comingSoon')}
+            subtitle={item.subtitle}
             disabled={!item.to}
             onPress={() => item.to && nav.navigate(item.to as 'Profile')}
           />
@@ -78,7 +79,12 @@ export function MoreScreen() {
         },
       ])}
       {group([
-        { icon: 'account-edit', title: t('profile.title'), to: 'Profile' },
+        {
+          icon: 'account-edit',
+          title: t('profile.title'),
+          subtitle: t('more.profileHint'),
+          to: 'Profile',
+        },
         {
           icon: 'account-group',
           title: t('family.title'),
@@ -101,10 +107,10 @@ export function MoreScreen() {
       ])}
       <SectionHeader title={t('common.comingSoon')} />
       {group([
-        { icon: 'medical-bag', title: t('soon.vet') },
-        { icon: 'bank', title: t('soon.schemes') },
-        { icon: 'chart-line', title: t('soon.prices') },
-        { icon: 'forum-outline', title: t('soon.community') },
+        { icon: 'medical-bag', title: t('soon.vet'), subtitle: t('soon.vetHint') },
+        { icon: 'bank', title: t('soon.schemes'), subtitle: t('soon.schemesHint') },
+        { icon: 'chart-line', title: t('soon.prices'), subtitle: t('soon.pricesHint') },
+        { icon: 'forum-outline', title: t('soon.community'), subtitle: t('soon.communityHint') },
       ])}
       <Card>
         <ListItem

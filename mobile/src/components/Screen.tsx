@@ -23,6 +23,8 @@ interface Props {
   tab?: boolean;
   /** Runs instead of going back (multi-step forms). */
   onBack?: () => void;
+  /** Reads this page aloud. Without it the button says that voice help is coming. */
+  onListen?: () => void;
   testID?: string;
 }
 
@@ -64,6 +66,7 @@ export function Screen({
   scroll = true,
   tab,
   onBack,
+  onListen,
   testID,
 }: Props) {
   const insets = useSafeAreaInsets();
@@ -89,7 +92,7 @@ export function Screen({
           >
             {title}
           </AppText>
-          <VoiceHelpButton dark />
+          <VoiceHelpButton dark onPress={onListen} />
           {headerRight}
         </View>
         {headerExtra}

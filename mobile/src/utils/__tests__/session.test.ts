@@ -28,6 +28,16 @@ describe('profile after logging in', () => {
       onboarded: true,
     });
   });
+  it('takes a name that was changed on another phone, but never loses one changed here', () => {
+    const before = { ...user, name: 'Ramesh K' };
+    const renamed = { ...user, name: 'Ramesh Kumar' };
+    const now = { profile: local, onboarded: true, user: before };
+    expect(nextSession(now, renamed, farm()).profile.name).toBe('Ramesh Kumar');
+    const mine = { ...now, profile: { ...local, name: 'R. K.' } };
+    expect(nextSession(mine, before, farm()).profile.name).toBe('R. K.');
+    // Nothing on the server: keep ours.
+    expect(nextSession(now, { ...user, name: null }, farm()).profile.name).toBe('Ramesh K');
+  });
   it('starts the first-run questions only for a farm that was never set up', () => {
     const now = { profile: blank, onboarded: false };
     expect(nextSession(now, user, farm()).onboarded).toBe(false);

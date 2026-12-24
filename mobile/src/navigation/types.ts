@@ -1,4 +1,5 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
+import type { GuideName } from '@/screens/more/guides';
 import type { BreedingType, HealthType, MilkSession } from '@/repositories/types';
 
 export type OnboardingStackParamList = {
@@ -64,6 +65,7 @@ export type AppStackParamList = {
   NotifySettings: undefined;
   Backup: undefined;
   Help: undefined;
+  Guide: { name: GuideName };
 };
 
 export type RootParamList = OnboardingStackParamList & AppStackParamList;

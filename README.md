@@ -161,6 +161,17 @@ npm run android              # terminal 2: build + install on the running emulat
 - After a sale the buyer can take over the health and breeding record. Milk diary, costs and vet names stay with
   the seller.
 
+### Help pages
+
+- The guides are texts: `help.steps_<name>` in the locale files, one step per line. Button names come from their own
+  keys (`$t(milk.add)`), so a guide always matches the app. Add a guide in `src/screens/more/guides.ts`.
+- "Listen" uses the voice of the phone, also without internet (`SpeechModule.kt`, `src/specs/NativeSpeech.ts`). A text
+  that is not translated yet is read with the English voice.
+- "Call us" appears once `supportPhone` is set in `src/config.ts`.
+- The version is set in one place, `mobile/package.json`.
+- If a native module of our own is not found after pulling, delete `android/app/.cxx` and build again: the old build
+  cache may not know it yet.
+
 ### Mobile stack
 
 - React Native CLI 0.89 (New Architecture, Hermes), TypeScript strict, `@/` → `src/` path alias
@@ -210,5 +221,5 @@ stay in step for synced tables (same table and column names):
 
 Forgot password (needs an email service), real SMS OTP, online storage for photos and videos (now in a folder of the
 server), notifications for chat messages while the app is closed (needs a push service), a screen to review reported
-listings, voice help clips, speech-to-text, hi/te/ta/kn translations, release
+listings, reading aloud on every page (now on the help pages), speech-to-text, hi/te/ta/kn translations, release
 signing, and secure token storage (Android Keystore).

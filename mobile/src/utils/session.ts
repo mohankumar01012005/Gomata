@@ -29,22 +29,26 @@ export const fromFarm = (farm: SessionFarm | null) => ({
  * On any other farm the server's details are used, so a new phone does not start from zero.
  */
 export function nextSession(
-  now: { profile: Profile; onboarded: boolean },
+  now: { profile: Profile; onboarded: boolean; user?: SessionUser | null },
   user: SessionUser,
   farm: SessionFarm | null,
 ): { profile: Profile; onboarded: boolean } {
   const sameUser = now.profile.userId === user.id;
   const sameFarm = !farm || !now.profile.farmId || now.profile.farmId === farm.id;
   const farmId = farm?.id ?? now.profile.farmId;
+  // The name was changed here only if it differs from what the server said before. Otherwise
+  // the server's is newer: it was changed on another phone with the same login.
+  const changedHere = sameUser && now.profile.name && now.profile.name !== now.user?.name;
+  const name = (changedHere ? now.profile.name : user.name || (sameUser && now.profile.name)) || '';
   if (sameUser && sameFarm && !isMember(farm)) {
-    return { profile: { ...now.profile, farmId }, onboarded: now.onboarded };
+    return { profile: { ...now.profile, name, farmId }, onboarded: now.onboarded };
   }
   const details = fromFarm(farm);
   return {
     profile: {
       ...details,
       phone: details.phone || (isMember(farm) ? '' : user.phone ?? ''),
-      name: (sameUser && now.profile.name) || user.name || '',
+      name,
       userId: user.id,
       farmId,
     },

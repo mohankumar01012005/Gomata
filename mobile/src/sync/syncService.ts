@@ -18,7 +18,7 @@ import { db, getRawDb } from '@/db/client';
 import { kvGet, kvSet } from '@/db/kv';
 import { animals, outbox, syncTables, type SyncTableName } from '@/db/schema';
 import { isUploaded, PhotoGone, uploadPhoto } from '@/media/photos';
-import { getAppState, type SessionFarm } from '@/store/appStore';
+import { getAppState, useAppStore, type SessionFarm } from '@/store/appStore';
 import { laterThan, nowIso } from '@/utils/id';
 import { farmPart, fromFarm, isMember } from '@/utils/session';
 
@@ -91,8 +91,16 @@ export async function forgetFarm(farmId: string): Promise<void> {
 /** 2. Name, village, phone and UPI ID on the bills are the same on every phone. */
 async function syncDetails(farm: SessionFarm): Promise<void> {
   const { profile, user, language, setProfile } = getAppState();
-  if (profile.name && user && profile.name !== user.name) {
-    await saveMe({ name: profile.name, language: language ?? 'en' });
+  // Each phone sends its language only after a change, so two phones do not undo each other.
+  const langKey = `sync.language.${user?.id}`;
+  const lang = language ?? 'en';
+  const name = profile.name || user?.name;
+  if (user && name && (name !== user.name || (await kvGet(langKey)) !== lang)) {
+    await saveMe({ name, language: lang });
+    await kvSet(langKey, lang);
+    // What the server knows now, to see the next change on this or another phone.
+    const now = getAppState().user;
+    if (now?.id === user.id) useAppStore.setState({ user: { ...now, name, language: lang } });
   }
   if (isMember(farm)) return; // setSession already took the farm's details
   const mine = JSON.stringify(farmPart(profile));

@@ -250,3 +250,42 @@ it('never mixes two accounts on one phone', async () => {
   expect(await phone.sync()).toMatchObject({ pushed: 0, rejected: 0 });
   expect(phone.sqlite.testDb.prepare('SELECT count(*) n FROM outbox').get()).toEqual({ n: 1 });
 });
+
+it('keeps name and language right on two phones with the same login', async () => {
+  const session = await account('Asha');
+  const first = await newPhone(session, 'Devgarh');
+  await first.sync();
+  const second = await newPhone(await login(), 'Devgarh');
+  await second.sync();
+  const me = async () =>
+    JSON.parse(
+      (
+        await http('GET', '/auth/me', {
+          Authorization: `Bearer ${first.store.getState().token}`,
+        })
+      ).body.toString(),
+    ).user;
+  const name = (p: typeof first) => p.store.getState().profile.name;
+
+  first.store.getState().setProfile({ name: 'Asha Devi' });
+  await first.sync();
+  await second.sync(); // must take the new name, not send the old one back
+  await first.sync();
+  expect([name(first), name(second), (await me()).name]).toEqual(Array(3).fill('Asha Devi'));
+
+  // Changed without internet on one phone, and earlier on the other: the last one to sync wins.
+  net.offline = true;
+  second.store.getState().setProfile({ name: 'A. Devi' });
+  await expect(second.sync()).rejects.toThrow();
+  net.offline = false;
+  await second.sync();
+  await first.sync();
+  expect([name(first), name(second)]).toEqual(['A. Devi', 'A. Devi']);
+
+  // The language belongs to the phone. The server knows the one that was chosen last.
+  second.store.getState().setLanguage('te');
+  await second.sync();
+  await first.sync();
+  expect((await me()).language).toBe('te');
+  expect(first.store.getState().language).not.toBe('te');
+});

@@ -15,10 +15,12 @@ export function VoiceHelpButton({
   dark,
   blue,
   wide,
+  onPress,
 }: {
   dark?: boolean;
   blue?: boolean;
   wide?: boolean;
+  onPress?: () => void;
 }) {
   const color = dark ? 'onBrand' : blue ? 'onPrimary' : 'primaryPressed';
   const { t } = useTranslation();
@@ -27,7 +29,7 @@ export function VoiceHelpButton({
       testID="voice-help"
       accessibilityRole="button"
       accessibilityLabel={t('common.listenHelp')}
-      onPress={() => showToast({ message: t('common.listenSoon') })}
+      onPress={onPress ?? (() => showToast({ message: t('common.listenSoon') }))}
       style={wide ? styles.listenWide : [styles.listen, blue && styles.listenBlue]}
     >
       <Icon name="volume-high" size={26} color={colors[color]} />

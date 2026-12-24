@@ -16,4 +16,6 @@ const PROD_API_URL = 'https://api.gomata.app'; // placeholder until we deploy
 export const config = {
   apiBaseUrl: __DEV__ ? DEV_API_URL : PROD_API_URL,
   apiTimeoutMs: 15000,
+  /** Shown under Help as "Call us", like '+919876543210'. Empty: the buttons are not shown. */
+  supportPhone: '',
 } as const;
