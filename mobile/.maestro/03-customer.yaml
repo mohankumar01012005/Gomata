@@ -12,6 +12,8 @@ name: customer
 - tapOn: { id: 'number-done' }
 - tapOn: { id: 'save-customer' }
 - tapOn: { id: 'open-deliveries' }
+# In the afternoon the page opens with the evening.
+- tapOn: { id: 'segment-morning' }
 - tapOn: 'Sunita, .*'
 - assertVisible: '1 / 1'
 - tapOn: { id: 'header-back' }
