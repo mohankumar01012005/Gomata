@@ -1,6 +1,7 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { Image, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import {
   AppButton,
@@ -196,7 +197,7 @@ export function ListingDetailScreen({ navigation, route }: Props) {
   );
 }
 
-const age = (months: number | null, t: ReturnType<typeof useTranslation>['t']) =>
+const age = (months: number | null, t: TFunction) =>
   months === null
     ? t('mandi.notGiven')
     : months < 12

@@ -13,6 +13,11 @@ const DELIVERY = '6b1f3c0e-52a7-4d8f-8a35-0c1d2e9b7f44';
 export const deliveryId = (customerId: string, date: string, session: string): string =>
   uuidv5(`${customerId}:${date}:${session}`, DELIVERY);
 
+const REMINDER = '2d7e4b19-8c35-4f60-9a1b-7e5c3d2f1a66';
+/** Two phones that write the same record make the same reminder. */
+export const reminderId = (ref: string, type: string, due: string, label: string | null): string =>
+  uuidv5(`${ref}:${type}:${due}:${label ?? ''}`, REMINDER);
+
 /** ISO-8601 timestamp used for created_at / updated_at / deleted_at. */
 export const nowIso = (): string => new Date().toISOString();
 

@@ -28,7 +28,8 @@ export type AppStackParamList = {
   AnimalForm: { id?: string } | undefined;
   AnimalDetail: { id: string };
   BreedingForm: { animalId: string; type?: BreedingType };
-  HealthForm: { animalId: string; type?: HealthType };
+  HealthForm: { animalId: string; type?: HealthType; name?: string };
+  Vaccination: undefined;
   // Dhaana
   Dhaana: undefined;
   FeedPlan: { feedId?: string } | undefined;

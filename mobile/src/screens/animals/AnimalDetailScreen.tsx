@@ -14,6 +14,7 @@ import {
   EmptyState,
   Icon,
   ListItem,
+  MonthSelector,
   Notice,
   NumberField,
   QueryBoundary,
@@ -28,27 +29,21 @@ import {
 } from '@/components';
 import type { AppStackParamList } from '@/navigation/types';
 import { useNav } from '@/navigation/useNav';
-import { useAnimalName, useMoneyRows } from '@/repositories/farm';
+import { useAnimalName, useFarmProfit } from '@/repositories/farm';
 import { useCommit, useRows } from '@/repositories/hooks';
 import { insert, remove, update, type Animal, type Change } from '@/repositories/types';
 import { EligibilityCard } from '@/screens/mandi/EligibilityCard';
 import { MoneySummary } from '@/screens/khata/MoneySummary';
 import { ReminderRow } from '@/screens/more/ReminderRow';
 import { colors } from '@/theme';
-import {
-  animalMoney,
-  averageLitres,
-  dailyLitres,
-  eligibility,
-  expectedCalving,
-  isActive,
-  milkDrop,
-} from '@/utils/animals';
+import { averageLitres, dailyLitres, eligibility, isActive, milkDrop } from '@/utils/animals';
 import { addDays, dayNumber, formatAge, formatDate, formatDay, monthOf, today } from '@/utils/date';
-import { inr, litres } from '@/utils/format';
-import { DEFAULT_MILK_RATE, monthRange } from '@/utils/money';
+import { expectedCalving, removeBreeding } from '@/utils/breeding';
+import { inr, inrRate, litres } from '@/utils/format';
+import { removeHealth, vaccinesFor, vaccineState } from '@/utils/health';
 import { toNumber } from '@/utils/numberInput';
 import { BREEDING_ICONS, HEALTH_ICONS } from './options';
+import { VaccineTag } from './VaccineTag';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'AnimalDetail'>;
 type Section = 'overview' | 'milk' | 'breeding' | 'money';
@@ -323,7 +318,8 @@ function Timeline({ animal, only }: { animal: Animal; only?: 'events' }) {
   const { t } = useTranslation();
   const { milk, breeding, health } = useAnimalData(animal);
   const commit = useCommit();
-  const [deleting, setDeleting] = useState<Change | null>(null);
+  const reminders = useRows('reminders').rows;
+  const [deleting, setDeleting] = useState<Change[] | null>(null);
   const firstMilk = milk.map(e => e.date).sort()[0];
   const items: {
     id: string;
@@ -331,7 +327,7 @@ function Timeline({ animal, only }: { animal: Animal; only?: 'events' }) {
     icon: IconName;
     title: string;
     detail?: string;
-    del?: Change;
+    del?: Change[];
   }[] = [
     ...breeding.map(e => ({
       id: e.id,
@@ -346,7 +342,7 @@ function Timeline({ animal, only }: { animal: Animal; only?: 'events' }) {
       ]
         .filter(Boolean)
         .join(' · '),
-      del: remove('breeding_events', e.id),
+      del: removeBreeding(animal, e.id, breeding, reminders, today()),
     })),
     ...health.map(e => ({
       id: e.id,
@@ -354,7 +350,7 @@ function Timeline({ animal, only }: { animal: Animal; only?: 'events' }) {
       icon: HEALTH_ICONS[e.type],
       title: `${t(`health.${e.type}`)}: ${e.name}`,
       detail: [e.cost ? inr(e.cost) : null, e.vet_name].filter(Boolean).join(' · '),
-      del: remove('health_events', e.id),
+      del: removeHealth(animal, e.id, health, reminders),
     })),
     ...(only
       ? []
@@ -431,7 +427,7 @@ function Timeline({ animal, only }: { animal: Animal; only?: 'events' }) {
         title={t('animals.deleteEvent')}
         message={t('common.undoLater')}
         confirmLabel={t('common.delete')}
-        onConfirm={() => deleting && commit([deleting], t('common.deleted'))}
+        onConfirm={() => deleting && commit(deleting, t('common.deleted'))}
       />
     </Card>
   );
@@ -502,8 +498,52 @@ function BreedingTab({ animal }: { animal: Animal }) {
         label={t('health.add')}
         onPress={() => nav.navigate('HealthForm', { animalId: animal.id })}
       />
+      <VaccineList animal={animal} />
       <SectionHeader title={t('animals.records')} />
       <Timeline animal={animal} only="events" />
+    </>
+  );
+}
+
+/** Every vaccine for this kind of animal and where it stands. Tap one to record a dose. */
+function VaccineList({ animal }: { animal: Animal }) {
+  const { t } = useTranslation();
+  const nav = useNav();
+  const { health } = useAnimalData(animal);
+  const now = today();
+  const rows = vaccinesFor(animal.species).flatMap(v => {
+    const at = vaccineState(v, animal, health, now);
+    return at ? [{ v, at }] : [];
+  });
+  if (!rows.length) return null;
+  return (
+    <>
+      <SectionHeader
+        title={t('vaccine.title')}
+        action={t('common.seeAll')}
+        onAction={() => nav.navigate('Vaccination')}
+      />
+      <Card>
+        {rows.map(({ v, at }, i) => (
+          <Stack key={v.name}>
+            {i ? <Divider /> : null}
+            <ListItem
+              testID={`vaccine-${v.name}`}
+              icon="needle"
+              title={t(`vaccine.${v.name}`)}
+              subtitle={v.ask ? t(`vaccine.ask_${v.ask}`) : undefined}
+              onPress={() =>
+                nav.navigate('HealthForm', {
+                  animalId: animal.id,
+                  type: 'vaccination',
+                  name: v.name,
+                })
+              }
+            />
+            <VaccineTag {...at} />
+          </Stack>
+        ))}
+      </Card>
     </>
   );
 }
@@ -513,31 +553,23 @@ const minus = (amount: number) => (amount ? `- ${inr(amount)}` : inr(0));
 function MoneyTab({ animal }: { animal: Animal }) {
   const { t } = useTranslation();
   const nav = useNav();
-  const milk = useRows('milk_entries').rows;
-  const health = useRows('health_events').rows;
-  const transactions = useRows('transactions').rows;
-  const feedTypes = useMoneyRows('feed_types').rows;
-  const feedPlans = useMoneyRows('feed_plans').rows;
-  const feedTxns = useMoneyRows('feed_stock_txns').rows;
-  const animals = useRows('animals').rows;
   const now = today();
-  const { from, to } = monthRange(monthOf(now), now);
-  const m = animalMoney(animal, from, to, {
-    milk,
-    health,
-    transactions,
-    feedTypes,
-    feedPlans,
-    feedTxns,
-    animals,
-    defaultRate: DEFAULT_MILK_RATE,
-  });
+  const [month, setMonth] = useState(monthOf(now));
+  const { profit } = useFarmProfit(month);
+  const row = profit.animals.find(p => p.animal.id === animal.id);
+  const m = row ?? { milk: 0, otherIncome: 0, feed: 0, vet: 0, otherExpense: 0, profit: 0 };
   return (
     <>
-      <DarkWidget>
-        <AppText variant="subheading" color="onBrand">
-          {t('common.thisMonth')}
-        </AppText>
+      <MonthSelector month={month} maxMonth={monthOf(now)} onChange={setMonth} />
+      {row?.milkUnknown ? (
+        <Notice
+          tone="plain"
+          icon="information-outline"
+          title={t('money.milkUnknown')}
+          text={t('money.canText')}
+        />
+      ) : null}
+      <DarkWidget testID="animal-money">
         <MoneySummary
           income={m.milk + m.otherIncome}
           expense={m.feed + m.vet + m.otherExpense}
@@ -560,6 +592,16 @@ function MoneyTab({ animal }: { animal: Animal }) {
           />
         ) : null}
       </Card>
+      {row?.costPerLitre ? (
+        <Card>
+          <ListItem icon="cup-water" title={t('animalTab.milk')} value={litres(row.litres)} />
+          <ListItem
+            icon="water"
+            title={t('money.costPerLitre')}
+            value={inrRate(row.costPerLitre)}
+          />
+        </Card>
+      ) : null}
       <Tag icon="information-outline" label={t('money.feedNote')} />
       <AppButton
         variant="secondary"

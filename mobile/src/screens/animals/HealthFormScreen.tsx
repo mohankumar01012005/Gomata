@@ -14,8 +14,9 @@ import {
 import type { AppStackParamList } from '@/navigation/types';
 import { useAnimalName } from '@/repositories/farm';
 import { useCommit, useRows } from '@/repositories/hooks';
-import { insert, remove, type Change, type HealthType } from '@/repositories/types';
+import type { HealthType } from '@/repositories/types';
 import { addDays, today } from '@/utils/date';
+import { addHealth, nextDose, vaccinesFor } from '@/utils/health';
 import { toNumber } from '@/utils/numberInput';
 import { HEALTH_ICONS, HEALTH_NAMES } from './options';
 
@@ -27,54 +28,54 @@ type NextChoice = keyof typeof NEXT;
 export function HealthFormScreen({ navigation, route }: Props) {
   const { t } = useTranslation();
   const { rows, query } = useRows('animals');
+  const health = useRows('health_events');
   const reminders = useRows('reminders');
   const commit = useCommit();
   const animalName = useAnimalName();
   const [type, setType] = useState<HealthType>(route.params.type ?? 'vaccination');
-  const [name, setName] = useState('');
+  const [name, setName] = useState(route.params.name ?? '');
   const [other, setOther] = useState(false);
   const [date, setDate] = useState(today());
-  const [due, setDue] = useState<string | null>(null);
+  /** undefined: not chosen by the farmer, so the usual date for this vaccine is used. */
+  const [chosenDue, setDue] = useState<string | null | undefined>(undefined);
   const [cost, setCost] = useState('');
   const [vet, setVet] = useState('');
   const [saving, setSaving] = useState(false);
   const animal = rows.find(a => a.id === route.params.animalId);
+  const vaccines = animal && type === 'vaccination' ? vaccinesFor(animal.species) : [];
+  const vaccine = vaccines.find(v => v.name === name);
+  const usual = vaccine && animal ? nextDose(vaccine, animal, date, health.rows) : null;
+  const due = chosenDue === undefined ? usual : chosenDue;
+  const names =
+    type === 'vaccination'
+      ? vaccines.map(v => ({ value: v.name as string, label: t(`vaccine.${v.name}`) }))
+      : HEALTH_NAMES[type].map(n => ({ value: n, label: n }));
 
   const save = async () => {
     if (!animal) return;
     setSaving(true);
-    const label = name.trim();
-    const changes: Change[] = [
-      insert('health_events', {
-        animal_id: animal.id,
-        type,
-        name: label,
-        date,
-        next_due_date: due,
-        cost: toNumber(cost) || null,
-        vet_name: vet.trim() || null,
-        withdrawal_until: null,
-      }),
-    ];
-    if (type !== 'treatment') {
-      // This dose is given, so its old reminder is finished.
-      changes.push(
-        ...reminders.rows
-          .filter(r => r.ref_id === animal.id && r.type === type && !r.done && r.label === label)
-          .map(r => remove('reminders', r.id)),
-      );
-      if (due)
-        changes.push(
-          insert('reminders', { type, ref_id: animal.id, due_date: due, done: false, label }),
-        );
-    }
-    const ok = await commit(changes, t('health.saved'));
+    const ok = await commit(
+      addHealth(
+        animal,
+        {
+          type,
+          name: name.trim(),
+          date,
+          next_due_date: due,
+          cost: toNumber(cost) || null,
+          vet_name: vet.trim() || null,
+        },
+        health.rows,
+        reminders.rows,
+      ),
+      t('health.saved'),
+    );
     setSaving(false);
     if (ok) navigation.goBack();
   };
 
   return (
-    <WaitFor title={t('health.add')} queries={[query, reminders.query]}>
+    <WaitFor title={t('health.add')} queries={[query, health.query, reminders.query]}>
       <Screen
         title={t('health.add')}
         testID="health-form-screen"
@@ -98,19 +99,17 @@ export function HealthFormScreen({ navigation, route }: Props) {
             setType(v);
             setName('');
             setOther(false);
-            setDue(null);
+            setDue(undefined);
           }}
         />
         <ChipGroup
           label={t('health.name')}
-          options={[
-            ...HEALTH_NAMES[type].map(n => ({ value: n, label: n })),
-            { value: 'other', label: t('common.other') },
-          ]}
+          options={[...names, { value: 'other', label: t('common.other') }]}
           selected={[other ? 'other' : name]}
           onPress={v => {
             setOther(v === 'other');
             setName(v === 'other' ? '' : v);
+            setDue(undefined);
           }}
         />
         {other ? (
@@ -128,8 +127,16 @@ export function HealthFormScreen({ navigation, route }: Props) {
               selected={(Object.keys(NEXT) as NextChoice[]).filter(
                 k => due === addDays(date, NEXT[k]),
               )}
-              onPress={k => setDue(addDays(date, NEXT[k]))}
+              onPress={k => {
+                const d = addDays(date, NEXT[k]);
+                setDue(due === d ? null : d);
+              }}
             />
+            {vaccine ? (
+              <AppText variant="caption">
+                {t(vaccine.every === null ? 'vaccine.onceNote' : 'vaccine.usualDate')}
+              </AppText>
+            ) : null}
             <DatePickerField noQuick future value={due} onChange={setDue} />
           </>
         )}

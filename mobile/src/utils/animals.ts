@@ -1,14 +1,11 @@
 import type {
   Animal,
   BreedingEvent,
-  BreedingType,
   FeedPlan,
   FeedTxn,
   FeedType,
   HealthEvent,
   MilkEntry,
-  ReminderType,
-  Species,
   Transaction,
 } from '@/repositories/types';
 import { addDays } from './date';
@@ -55,47 +52,6 @@ export function milkDrop(entries: MilkEntry[], animalId: string, today: string):
   const was = sumLitres(before) / before.length;
   const percent = Math.round((1 - sumLitres(recent) / recent.length / was) * 100);
   return percent >= DROP_PERCENT ? percent : null;
-}
-
-// ---- Breeding -------------------------------------------------------------------------
-
-export const GESTATION_DAYS: Record<Species, number> = {
-  cow: 283,
-  buffalo: 310,
-  goat: 150,
-  sheep: 150,
-};
-
-/** Reminders that follow from a breeding event. */
-export function breedingReminders(
-  species: Species,
-  type: BreedingType,
-  date: string,
-  result: string | null,
-): { type: ReminderType; due: string }[] {
-  if (type === 'heat') return [{ type: 'heat_check', due: addDays(date, 21) }];
-  if (type === 'ai') {
-    return [
-      { type: 'heat_check', due: addDays(date, 21) },
-      { type: 'pregnancy_check', due: addDays(date, 60) },
-      { type: 'calving', due: addDays(date, GESTATION_DAYS[species]) },
-    ];
-  }
-  if (type === 'pd' && result === 'not_pregnant')
-    return [{ type: 'heat_check', due: addDays(date, 21) }];
-  return [];
-}
-
-/** Expected calving, from the last AI after which no calving or failed check was recorded. */
-export function expectedCalving(animal: Animal, events: BreedingEvent[]): string | null {
-  const latest = events
-    .filter(e => e.animal_id === animal.id)
-    .sort((a, b) => b.date.localeCompare(a.date));
-  for (const e of latest) {
-    if (e.type === 'calving' || (e.type === 'pd' && e.result === 'not_pregnant')) return null;
-    if (e.type === 'ai') return addDays(e.date, GESTATION_DAYS[animal.species]);
-  }
-  return null;
 }
 
 // ---- Verified listing -----------------------------------------------------------------
@@ -150,6 +106,8 @@ export function eligibility(
 // ---- Profit of one animal -------------------------------------------------------------
 
 export interface AnimalMoney {
+  /** All its milk, also what was used at home. */
+  litres: number;
   milk: number;
   otherIncome: number;
   feed: number;
@@ -172,11 +130,16 @@ export function animalMoney(
     feedTxns: FeedTxn[];
     animals: Animal[];
     defaultRate: number;
+    /** What milk customers really pay; replaces the guess in the milk diary. */
+    householdRate?: number | null;
   },
 ): AnimalMoney {
-  const milk = between(data.milk, from, to)
-    .filter(e => e.animal_id === animal.id && e.destination !== 'home')
-    .reduce((n, e) => n + e.litres * (e.rate ?? data.defaultRate), 0);
+  const entries = between(data.milk, from, to).filter(e => e.animal_id === animal.id);
+  const rateOf = (e: MilkEntry) =>
+    (e.destination === 'household' ? data.householdRate : null) ?? e.rate ?? data.defaultRate;
+  const milk = entries
+    .filter(e => e.destination !== 'home')
+    .reduce((n, e) => n + e.litres * rateOf(e), 0);
   const linked = between(data.transactions, from, to).filter(t => t.animal_id === animal.id);
   const total = (type: Transaction['type']) =>
     linked.filter(t => t.type === type).reduce((n, t) => n + t.amount, 0);
@@ -187,6 +150,7 @@ export function animalMoney(
   const otherIncome = total('income');
   const otherExpense = total('expense');
   return {
+    litres: sumLitres(entries),
     milk,
     otherIncome,
     feed,

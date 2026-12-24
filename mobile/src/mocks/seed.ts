@@ -1,6 +1,6 @@
 import type { BaseRow, NewRow, Species, TableName, Tables } from '@/repositories/types';
 import { addDays, daysBetween, today } from '@/utils/date';
-import { GESTATION_DAYS } from '@/utils/animals';
+import { GESTATION_DAYS } from '@/utils/breeding';
 
 export type Data = { [K in TableName]: Tables[K][] };
 

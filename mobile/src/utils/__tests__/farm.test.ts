@@ -8,7 +8,8 @@ import type {
   MilkEntry,
   Payment,
 } from '@/repositories/types';
-import { breedingReminders, eligibility, milkDrop } from '../animals';
+import { eligibility, milkDrop } from '../animals';
+import { breedingPlan } from '../breeding';
 import { addDays, addMonths, daysBetween, today } from '../date';
 import { dailyNeed, feedCatchUp, feedCostOfAnimal, feedForecast, stockOf } from '../feed';
 import { groupIndian, inr } from '../format';
@@ -155,7 +156,7 @@ describe('feed that runs out or starts late', () => {
 describe('breeding dates', () => {
   it('plans heat check, pregnancy check and calving', () => {
     const due = (species: Animal['species']) =>
-      breedingReminders(species, 'ai', '2026-01-01', null).map(r => r.due);
+      breedingPlan(species, [{ type: 'ai', date: '2026-01-01', result: null }]).map(r => r.due);
     expect(due('cow')).toEqual(['2026-01-22', '2026-03-02', '2026-10-11']);
     expect(due('buffalo')[2]).toBe('2026-11-07');
   });

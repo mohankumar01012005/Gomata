@@ -4,6 +4,7 @@ import { AnimalDetailScreen } from '@/screens/animals/AnimalDetailScreen';
 import { AnimalFormScreen } from '@/screens/animals/AnimalFormScreen';
 import { BreedingFormScreen } from '@/screens/animals/BreedingFormScreen';
 import { HealthFormScreen } from '@/screens/animals/HealthFormScreen';
+import { VaccinationScreen } from '@/screens/animals/VaccinationScreen';
 import { DhaanaScreen } from '@/screens/dhaana/DhaanaScreen';
 import { FeedPlanScreen } from '@/screens/dhaana/FeedPlanScreen';
 import { FeedPurchaseScreen } from '@/screens/dhaana/FeedPurchaseScreen';
@@ -69,6 +70,7 @@ export function RootNavigator() {
             <Stack.Screen name="AnimalDetail" component={AnimalDetailScreen} />
             <Stack.Screen name="BreedingForm" component={BreedingFormScreen} />
             <Stack.Screen name="HealthForm" component={HealthFormScreen} />
+            <Stack.Screen name="Vaccination" component={VaccinationScreen} />
             <Stack.Screen name="Dhaana" component={DhaanaScreen} />
             <Stack.Screen name="FeedPlan" component={FeedPlanScreen} />
             <Stack.Screen name="FeedPurchase" component={FeedPurchaseScreen} />

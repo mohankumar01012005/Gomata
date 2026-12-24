@@ -93,6 +93,13 @@ export function AnimalsScreen() {
         ListHeaderComponent={
           none ? undefined : (
             <Stack gap="md">
+              <AppButton
+                testID="open-vaccination"
+                variant="secondary"
+                icon="needle"
+                label={t('vaccine.title')}
+                onPress={() => nav.navigate('Vaccination')}
+              />
               <SearchBar value={search} onChange={setSearch} placeholder={t('animals.search')} />
               <ChipGroup
                 scroll

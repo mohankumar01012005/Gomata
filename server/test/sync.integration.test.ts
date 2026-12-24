@@ -130,3 +130,45 @@ describe('milk customer billing through sync', () => {
     expect((await pull(f)).milk_customers).toHaveLength(1);
   });
 });
+
+describe('breeding and health through sync', () => {
+  const animal = (f: Farm, more = {}) =>
+    row(f, { species: 'cow', name: 'Gauri', status: 'milking', mother_id: null, ...more });
+
+  it('stores a calving with its new calf, even when the calf comes first', async () => {
+    const f = await newFarm('G');
+    const mother = animal(f);
+    const calf = animal(f, { name: 'Moti', status: 'calf', mother_id: mother.id, birth_date: '2026-12-20' });
+    const res = await push(f, {
+      animals: [calf, mother],
+      breeding_events: [row(f, { animal_id: mother.id, type: 'calving', date: '2026-12-20', result: null })],
+      health_events: [
+        row(f, { animal_id: calf.id, type: 'vaccination', name: 'FMD', date: '2026-12-20', next_due_date: '2027-01-17', cost: null }),
+      ],
+      reminders: [row(f, { type: 'vaccination', ref_id: calf.id, due_date: '2027-01-17', done: false, label: 'FMD' })],
+    });
+    expect(res.json()).toMatchObject({ ok: true, rejected: [] });
+    const got = await pull(f);
+    expect(got.animals.find((a: { name: string }) => a.name === 'Moti')).toMatchObject({
+      mother_id: mother.id,
+      birth_date: '2026-12-20',
+    });
+    expect(got.breeding_events[0]).toMatchObject({ type: 'calving', date: '2026-12-20' });
+    expect(got.health_events[0]).toMatchObject({ name: 'FMD', next_due_date: '2027-01-17' });
+  });
+
+  it('keeps one reminder when two phones make the same one', async () => {
+    const f = await newFarm('H');
+    const a = animal(f);
+    const id = '5d1f0a77-3c2b-5e44-9a10-6b7c8d9e0f11';
+    const reminder = (at: string, done: boolean) => ({
+      ...row(f, { type: 'heat_check', ref_id: a.id, due_date: '2027-01-10', done, label: null }, at),
+      id,
+    });
+    await push(f, { animals: [a], reminders: [reminder('2026-12-20T10:00:00.000Z', false)] });
+    await push(f, { reminders: [reminder('2026-12-21T10:00:00.000Z', true)] });
+    const got = await pull(f);
+    expect(got.reminders).toHaveLength(1);
+    expect(got.reminders[0].done).toBe(true);
+  });
+});

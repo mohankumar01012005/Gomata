@@ -20,8 +20,7 @@ import {
   StatCard,
 } from '@/components';
 import { useNav } from '@/navigation/useNav';
-import { useLedger } from '@/repositories/farm';
-import { sumLitres } from '@/utils/animals';
+import { useFarmProfit, useLedger } from '@/repositories/farm';
 import { formatDay, monthOf, today } from '@/utils/date';
 import { inr, inrRate } from '@/utils/format';
 import { byCategory, monthRange, totals, type Category, type LedgerItem } from '@/utils/money';
@@ -32,8 +31,9 @@ export function MoneyTab() {
   const { t } = useTranslation();
   const nav = useNav();
   const now = today();
-  const { ledger, milk, queries } = useLedger();
+  const { ledger, queries } = useLedger();
   const [month, setMonth] = useState(monthOf(now));
+  const { profit } = useFarmProfit(month);
   const [type, setType] = useState<'all' | 'income' | 'expense'>('all');
   const [chart, setChart] = useState<'income' | 'expense'>('expense');
   const [category, setCategory] = useState<Category | null>(null);
@@ -41,7 +41,6 @@ export function MoneyTab() {
   const { from, to } = monthRange(month, now);
   const items = ledger(from, to);
   const sum = totals(items);
-  const monthLitres = sumLitres(milk.filter(e => e.date >= from && e.date <= to));
   const parts = byCategory(items, chart);
   const categories = useMemo(
     () => (type === 'all' ? [] : byCategory(items, type).map(c => c.category)),
@@ -82,24 +81,25 @@ export function MoneyTab() {
                 onPress={() => nav.navigate('TransactionForm', { type: 'expense' })}
               />
             </Row>
-            {monthLitres ? (
+            {profit.costPerLitre !== null && profit.earnPerLitre !== null ? (
               <Row>
                 <StatCard
                   icon="water"
                   label={t('money.costPerLitre')}
-                  value={inrRate(sum.expense / monthLitres)}
+                  value={profit.costPerLitre ? inrRate(profit.costPerLitre) : '–'}
                 />
                 <StatCard
                   icon="water"
                   label={t('money.earnPerLitre')}
-                  value={inrRate(
-                    (byCategory(items, 'income').find(c => c.category === 'milk')?.amount ?? 0) /
-                      monthLitres,
-                  )}
+                  value={inrRate(profit.earnPerLitre)}
                 />
               </Row>
             ) : null}
+            {profit.costPerLitre !== null ? (
+              <AppText variant="caption">{t('money.costHint')}</AppText>
+            ) : null}
             <AppButton
+              testID="open-animal-profit"
               variant="secondary"
               icon="cow"
               label={t('money.perAnimal')}
