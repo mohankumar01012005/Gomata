@@ -56,7 +56,7 @@ export function PhoneScreen({ navigation }: Props) {
         </AppText>
         <AppText
           variant="title"
-          color={digits ? 'textPrimary' : 'onDarkSecondary'}
+          color={digits ? 'textPrimary' : 'borderStrong'}
           style={styles.digits}
         >
           {digits ? `${digits.slice(0, 5)} ${digits.slice(5)}` : '00000 00000'}

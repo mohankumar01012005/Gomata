@@ -15,7 +15,7 @@ export function MoneySummary({
 }) {
   const { t } = useTranslation();
   const loss = profit < 0;
-  const color = loss ? 'dangerOnDark' : 'positiveOnDark';
+  const color = loss ? 'dangerOnBrand' : 'positiveOnBrand';
   return (
     <>
       <Row
@@ -30,7 +30,7 @@ export function MoneySummary({
           <AppText color={color} variant="bold">
             {loss ? t('money.loss') : t('money.profit')}
           </AppText>
-          <AppText variant="numberLg" color="onDark">
+          <AppText variant="numberLg" color="onBrand">
             {inr(Math.abs(profit))}
           </AppText>
         </Stack>

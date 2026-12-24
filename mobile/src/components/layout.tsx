@@ -61,5 +61,5 @@ const styles = StyleSheet.create({
   top: { alignItems: 'flex-start' },
   center: { alignItems: 'center' },
   divider: { height: 1, backgroundColor: colors.border },
-  dividerDark: { backgroundColor: colors.darkRaised },
+  dividerDark: { backgroundColor: colors.brandDeep },
 });

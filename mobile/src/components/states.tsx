@@ -10,7 +10,17 @@ import { Row, Stack } from './layout';
 import { showToast } from './Toast';
 
 /** Plays a recorded help clip. Placeholder until the clips are recorded. */
-export function VoiceHelpButton({ dark, wide }: { dark?: boolean; wide?: boolean }) {
+/** `dark`: on a tangerine header. `blue`: on the blue sign-up header. */
+export function VoiceHelpButton({
+  dark,
+  blue,
+  wide,
+}: {
+  dark?: boolean;
+  blue?: boolean;
+  wide?: boolean;
+}) {
+  const color = dark ? 'onBrand' : blue ? 'onPrimary' : 'primaryPressed';
   const { t } = useTranslation();
   return (
     <Pressable
@@ -18,10 +28,10 @@ export function VoiceHelpButton({ dark, wide }: { dark?: boolean; wide?: boolean
       accessibilityRole="button"
       accessibilityLabel={t('common.listenHelp')}
       onPress={() => showToast({ message: t('common.listenSoon') })}
-      style={wide ? styles.listenWide : styles.listen}
+      style={wide ? styles.listenWide : [styles.listen, blue && styles.listenBlue]}
     >
-      <Icon name="volume-high" size={26} color={dark ? colors.onDark : colors.primaryPressed} />
-      <AppText variant={wide ? 'bold' : 'tiny'} color={dark ? 'onDark' : 'primaryPressed'}>
+      <Icon name="volume-high" size={26} color={colors[color]} />
+      <AppText variant={wide ? 'bold' : 'tiny'} color={color}>
         {t('common.listen')}
       </AppText>
     </Pressable>
@@ -115,6 +125,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Ribbons pass behind this one, so it brings its own background.
+  listenBlue: { borderRadius: radius.md, backgroundColor: colors.primaryPressed },
   listenWide: {
     minHeight: touch.min,
     flexDirection: 'row',

@@ -38,10 +38,12 @@ export function Card({ children, tone = 'plain', onPress, accessibilityLabel, te
   );
 }
 
-/** Dark grey card for summaries. Use onDark text colours inside. */
+/** Tangerine card for summaries. Use onBrand text colours inside, and `dark` on Stat. */
 export function DarkWidget({ children, testID }: { children: ReactNode; testID?: string }) {
   return (
     <View style={styles.darkWidget} testID={testID}>
+      <View style={[styles.shape, styles.shapeBig]} />
+      <View style={[styles.shape, styles.shapeSmall]} />
       {children}
     </View>
   );
@@ -58,7 +60,7 @@ interface StatProps {
 
 /** One number with its icon and label. Sits inside a Card or DarkWidget. */
 export function Stat({ label, value, icon, color, dark }: StatProps) {
-  const main: ColorName = color ?? (dark ? 'onDark' : 'textPrimary');
+  const main: ColorName = color ?? (dark ? 'onBrand' : 'textPrimary');
   return (
     <View style={styles.stat} accessible accessibilityLabel={`${label}: ${value}`}>
       <Row gap="xs">
@@ -66,12 +68,12 @@ export function Stat({ label, value, icon, color, dark }: StatProps) {
           <Icon
             name={icon}
             size={20}
-            color={colors[color ?? (dark ? 'primary' : 'primaryPressed')]}
+            color={colors[color ?? (dark ? 'onBrand' : 'primaryPressed')]}
           />
         ) : null}
         <AppText
           variant="caption"
-          color={dark ? 'onDarkSecondary' : 'textSecondary'}
+          color={dark ? 'onBrandSecondary' : 'textSecondary'}
           style={styles.shrink}
         >
           {label}
@@ -104,9 +106,12 @@ export function SectionHeader({
 }) {
   return (
     <Row between style={styles.section}>
-      <AppText variant="subheading" accessibilityRole="header" style={styles.shrink}>
-        {title}
-      </AppText>
+      <Row style={styles.shrink}>
+        <View style={styles.sectionMark} />
+        <AppText variant="subheading" accessibilityRole="header" style={styles.shrink}>
+          {title}
+        </AppText>
+      </Row>
       {action && onAction ? (
         <Pressable
           accessibilityRole="button"
@@ -173,16 +178,22 @@ const styles = StyleSheet.create({
   positive: { backgroundColor: colors.positiveTint, borderColor: colors.positive },
   selected: { backgroundColor: colors.primaryTint, borderColor: colors.primary, borderWidth: 2 },
   darkWidget: {
-    backgroundColor: colors.dark,
+    backgroundColor: colors.brand,
     borderRadius: radius.lg,
     padding: spacing.md,
     gap: spacing.md,
+    overflow: 'hidden',
   },
+  // Two quiet circles in the corner, only for looks.
+  shape: { position: 'absolute', borderRadius: radius.pill, backgroundColor: colors.brandDeep },
+  shapeBig: { width: 150, height: 150, right: -56, top: -72 },
+  shapeSmall: { width: 64, height: 64, right: 70, top: -44, opacity: 0.6 },
   stat: { flex: 1, minWidth: 96, gap: spacing.xs },
   statCard: { flex: 1, minWidth: 140, borderRadius: radius.lg, padding: spacing.md },
   statCardLight: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  statCardDark: { backgroundColor: colors.dark },
+  statCardDark: { backgroundColor: colors.brand },
   shrink: { flexShrink: 1 },
   section: { minHeight: touch.min, marginTop: spacing.sm },
+  sectionMark: { width: 5, height: 22, borderRadius: radius.pill, backgroundColor: colors.brand },
   sectionAction: { minHeight: touch.min, flexDirection: 'row', alignItems: 'center' },
 });

@@ -47,11 +47,11 @@ interface Pose {
 
 /** Back to front. `login` and `signup` are the centre of the ribbon, in % of the screen width. */
 const RIBBONS: { color: string; path: string; login: Pose; signup: Pose }[] = [
-  colors.darkRaised,
   colors.primaryPressed,
   colors.primary,
-  colors.primarySoft,
-  colors.primaryTint,
+  colors.brandDeep,
+  colors.brandSoft,
+  colors.background,
 ].map((color, i) => ({
   color,
   // Each ribbon reaches a little under the next one, so no gap can open between them.
@@ -201,7 +201,7 @@ const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as c
 
 const styles = StyleSheet.create({
   clip: { ...fill, overflow: 'hidden' },
-  signupColor: { ...fill, backgroundColor: colors.primaryPressed },
+  signupColor: { ...fill, backgroundColor: colors.primary },
   ribbons: { ...fill, transformOrigin: 'top' },
   ribbon: { position: 'absolute' },
   edge: { position: 'absolute', left: 0, top: -EDGE.above },

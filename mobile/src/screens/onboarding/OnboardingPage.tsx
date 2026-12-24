@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { AppText, Icon, Row, Stack, VoiceHelpButton } from '@/components';
 import { colors, spacing, touch } from '@/theme';
 
-/** Cream page used by the first-run screens: title, one task, one big button. */
+/** Light page used by the first-run screens: title, one task, one big button. */
 export function OnboardingPage({
   title,
   hint,

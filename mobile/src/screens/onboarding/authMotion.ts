@@ -104,7 +104,7 @@ export function useAuthMotion() {
       } else {
         Animated.parallel([
           ...m.ribbons.map((v, i) => move(v, to, SWITCH_MS, i * STAGGER)),
-          // The orange edge runs ahead of the sheet going up, and hides behind it going down.
+          // The light orange edge runs ahead of the sheet going up, and hides behind it going down.
           move(m.accent, to, SWITCH_MS, to ? 0 : 70),
           move(m.sheet, to, SWITCH_MS, to ? 70 : 0),
           move(m.content, to, 520, 60),

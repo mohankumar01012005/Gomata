@@ -361,7 +361,7 @@ export function CowNotice({ species }: { species: Listing['species'] }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  carousel: { borderRadius: radius.lg, backgroundColor: colors.primaryTint },
+  carousel: { borderRadius: radius.lg, backgroundColor: colors.brandTint },
   slide: { height: 240, alignItems: 'center', justifyContent: 'center' },
   image: { width: '100%', height: '100%' },
   counter: {

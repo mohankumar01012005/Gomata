@@ -63,7 +63,7 @@ export const BarChart = memo(function BarChartView({
   );
 });
 
-const BAR_COLORS: ColorName[] = ['primary', 'dark', 'positive', 'borderStrong'];
+const BAR_COLORS: ColorName[] = ['brand', 'primary', 'dark', 'brandSoft'];
 
 /** Horizontal bars with the name and amount written above each one. */
 export function BreakdownBars({
@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
   gapFew: { gap: spacing.sm },
   gapMany: { gap: 2 },
   column: { flex: 1, justifyContent: 'flex-end' },
-  bar: { backgroundColor: colors.primary, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
+  bar: { backgroundColor: colors.brand, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
   axis: { flexDirection: 'row', marginTop: spacing.xs, minHeight: 22 },
   tick: { flex: 1, alignItems: 'center' },
   wideTick: { width: 48 },

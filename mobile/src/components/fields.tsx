@@ -185,7 +185,7 @@ export function MonthGrid({
               >
                 <AppText
                   variant={active ? 'bold' : 'body'}
-                  color={off ? 'onDarkSecondary' : 'textPrimary'}
+                  color={off ? 'borderStrong' : 'textPrimary'}
                 >
                   {dayNumber(date)}
                 </AppText>

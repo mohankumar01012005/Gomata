@@ -46,15 +46,15 @@ export function HeaderButton({
       onPress={onPress}
       style={styles.headerButton}
     >
-      <Icon name={icon} size={26} color={colors.onDark} />
-      <AppText variant="tiny" color="onDark">
+      <Icon name={icon} size={26} color={colors.onBrand} />
+      <AppText variant="tiny" color="onBrand">
         {label}
       </AppText>
     </Pressable>
   );
 }
 
-/** Standard page: dark header with voice help, offline banner, cream content, fixed footer. */
+/** Standard page: tangerine header with voice help, offline banner, light content, fixed footer. */
 export function Screen({
   title,
   headerExtra,
@@ -83,7 +83,7 @@ export function Screen({
           )}
           <AppText
             variant="heading"
-            color="onDark"
+            color="onBrand"
             accessibilityRole="header"
             style={[styles.title, tab && styles.tabTitle]}
           >
@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   header: {
-    backgroundColor: colors.dark,
+    backgroundColor: colors.brand,
     paddingHorizontal: spacing.sm,
     paddingBottom: spacing.sm,
   },
@@ -146,5 +146,5 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  systemBar: { backgroundColor: colors.dark },
+  systemBar: { backgroundColor: colors.background },
 });

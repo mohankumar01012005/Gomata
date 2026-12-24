@@ -14,7 +14,7 @@ export type IllustrationName =
   | 'bell'
   | 'error';
 
-const { primary, dark, primaryTint: tint, surface, border, borderStrong: grey } = colors;
+const { primary, brand, dark, brandTint: tint, surface, border, borderStrong: grey } = colors;
 
 const ART: Record<Exclude<IllustrationName, 'animals'>, ReactNode> = {
   milk: (
@@ -32,7 +32,7 @@ const ART: Record<Exclude<IllustrationName, 'animals'>, ReactNode> = {
   ),
   feed: (
     <>
-      <Path d="M52 48c8-8 48-8 56 0 8 24 8 50 0 74H52c-8-24-8-50 0-74z" fill={primary} />
+      <Path d="M52 48c8-8 48-8 56 0 8 24 8 50 0 74H52c-8-24-8-50 0-74z" fill={brand} />
       <Path d="M54 48c8-10 44-10 52 0l-6 10H60z" fill={dark} />
       <Circle cx="80" cy="90" r="16" fill={tint} />
       <Path d="M80 80v20M80 88l-7-6M80 88l7-6M80 96l-7-6M80 96l7-6" stroke={dark} strokeWidth="3" />
@@ -60,7 +60,7 @@ const ART: Record<Exclude<IllustrationName, 'animals'>, ReactNode> = {
     <>
       <Rect x="42" y="62" width="76" height="58" fill={surface} stroke={dark} strokeWidth="3" />
       <Path d="M34 36h92l8 28H26z" fill={dark} />
-      <Path d="M34 36h18l-4 28H26zM70 36h20l2 28H68zM108 36h18l8 28h-22z" fill={primary} />
+      <Path d="M34 36h18l-4 28H26zM70 36h20l2 28H68zM108 36h18l8 28h-22z" fill={brand} />
       <Rect x="54" y="78" width="22" height="42" fill={grey} />
       <Rect x="86" y="78" width="22" height="18" fill={tint} stroke={dark} strokeWidth="2" />
     </>
@@ -84,7 +84,7 @@ const ART: Record<Exclude<IllustrationName, 'animals'>, ReactNode> = {
   ),
   bell: (
     <>
-      <Path d="M80 26c22 0 30 16 30 36v22l12 16H38l12-16V62c0-20 8-36 30-36z" fill={primary} />
+      <Path d="M80 26c22 0 30 16 30 36v22l12 16H38l12-16V62c0-20 8-36 30-36z" fill={brand} />
       <Rect x="36" y="100" width="88" height="8" rx="4" fill={dark} />
       <Path d="M68 108h24a12 12 0 0 1-24 0z" fill={grey} />
     </>
@@ -98,7 +98,7 @@ const ART: Record<Exclude<IllustrationName, 'animals'>, ReactNode> = {
   ),
 };
 
-/** Flat drawings for empty states: cream, orange, dark grey and greys only. */
+/** Flat drawings for empty states: tangerine, blue, brown and cream only. */
 export function Illustration({ name }: { name: IllustrationName }) {
   if (name === 'animals') {
     return (

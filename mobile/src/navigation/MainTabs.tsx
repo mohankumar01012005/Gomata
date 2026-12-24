@@ -1,5 +1,5 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { AppText } from '@/components/AppText';
@@ -8,7 +8,7 @@ import { AnimalsScreen } from '@/screens/animals/AnimalsScreen';
 import { KhataScreen } from '@/screens/khata/KhataScreen';
 import { MandiScreen } from '@/screens/mandi/MandiScreen';
 import { TodayScreen } from '@/screens/today/TodayScreen';
-import { colors, touch } from '@/theme';
+import { colors, radius, touch } from '@/theme';
 import type { MainTabParamList } from './types';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -22,14 +22,18 @@ const TAB_ICONS: Record<keyof MainTabParamList, IconName> = {
 
 const tabIcon =
   (name: keyof MainTabParamList) =>
-  ({ color }: { color: string }) =>
-    <Icon name={TAB_ICONS[name]} size={28} color={color} />;
+  ({ color, focused }: { color: string; focused: boolean }) =>
+    (
+      <View style={[styles.icon, focused && styles.iconActive]}>
+        <Icon name={TAB_ICONS[name]} size={26} color={color} />
+      </View>
+    );
 
 /** Shrinks a long word a little instead of cutting it off. */
 const tabLabel = ({ focused, children }: { focused: boolean; children: string }) => (
   <AppText
     variant="caption"
-    color={focused ? 'primary' : 'onDarkSecondary'}
+    color={focused ? 'textPrimary' : 'textSecondary'}
     numberOfLines={1}
     adjustsFontSizeToFit
     maxFontSizeMultiplier={1.1}
@@ -47,14 +51,15 @@ export function MainTabs() {
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.onDarkSecondary,
+        tabBarActiveTintColor: colors.onBrand,
+        tabBarInactiveTintColor: colors.textSecondary,
         tabBarStyle: {
           height: touch.tabBar + insets.bottom,
           paddingBottom: insets.bottom + 6,
           paddingTop: 6,
-          backgroundColor: colors.dark,
-          borderTopWidth: 0,
+          backgroundColor: colors.surface,
+          borderTopWidth: 1,
+          borderTopColor: colors.border,
         },
         tabBarIcon: tabIcon(route.name),
         tabBarLabel: tabLabel,
@@ -70,4 +75,14 @@ export function MainTabs() {
   );
 }
 
-const styles = StyleSheet.create({ label: { fontWeight: '700' } });
+const styles = StyleSheet.create({
+  label: { fontWeight: '700' },
+  icon: {
+    width: 56,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.pill,
+  },
+  iconActive: { backgroundColor: colors.brand },
+});

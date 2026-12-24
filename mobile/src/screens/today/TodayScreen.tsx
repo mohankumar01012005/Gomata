@@ -73,7 +73,7 @@ export function TodayScreen() {
       }
       headerExtra={
         <Row wrap style={styles.headerExtra}>
-          <AppText color="onDarkSecondary">
+          <AppText color="onBrandSecondary">
             {[profile.farmName || profile.village, formatDate(now)].filter(Boolean).join(' · ')}
           </AppText>
           <SyncStatus pending={pending} />
@@ -302,7 +302,7 @@ function MonthWidget({ ledger }: { ledger: ReturnType<typeof useLedger>['ledger'
   const sum = totals(ledger(from, to));
   return (
     <DarkWidget testID="month-widget">
-      <AppText variant="subheading" color="onDark">
+      <AppText variant="subheading" color="onBrand">
         {t('today.thisMonth', { month: formatMonth(monthOf(now)) })}
       </AppText>
       <MoneySummary {...sum} />

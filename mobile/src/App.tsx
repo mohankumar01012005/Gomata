@@ -68,7 +68,7 @@ function Splash({ error, onRetry }: { error?: string; onRetry?: () => void }) {
             {onRetry ? <AppButton label={i18n.t('common.retry')} onPress={onRetry} /> : null}
           </>
         ) : (
-          <ActivityIndicator size="large" color={colors.onDark} />
+          <ActivityIndicator size="large" color={colors.onBrand} />
         )}
       </View>
     </View>
@@ -89,7 +89,7 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
       {state.status === 'ready' ? (
         <QueryClientProvider client={queryClient}>
           <NavigationContainer theme={navTheme} onStateChange={onNavigate}>
@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.dark,
+    backgroundColor: colors.brand,
   },
   splashLogo: { transform: [{ scale: LOGO_SPLASH_SCALE }] },
   splashBelow: {
@@ -119,5 +119,5 @@ const styles = StyleSheet.create({
     right: spacing.lg,
     gap: spacing.lg,
   },
-  splashError: { color: colors.onDark, textAlign: 'center' },
+  splashError: { color: colors.onBrand, textAlign: 'center' },
 });

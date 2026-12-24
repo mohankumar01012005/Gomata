@@ -531,7 +531,7 @@ function MoneyTab({ animal }: { animal: Animal }) {
   return (
     <>
       <DarkWidget>
-        <AppText variant="subheading" color="onDark">
+        <AppText variant="subheading" color="onBrand">
           {t('common.thisMonth')}
         </AppText>
         <MoneySummary

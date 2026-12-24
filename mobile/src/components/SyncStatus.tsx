@@ -50,7 +50,7 @@ const styles = StyleSheet.create({
     minHeight: 32,
     paddingHorizontal: spacing.sm,
     borderRadius: radius.pill,
-    backgroundColor: colors.darkRaised,
+    backgroundColor: colors.dark,
   },
   shrink: { flexShrink: 1 },
   banner: {

@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.primaryTint,
+    backgroundColor: colors.background,
   },
   image: { width: '100%', height: '100%' },
   shrink: { flexShrink: 1 },

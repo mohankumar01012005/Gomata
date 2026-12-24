@@ -85,13 +85,21 @@ function Swap({
   );
 }
 
-function Heading({ title, hint }: { title: string; hint: string }) {
+function Heading({
+  title,
+  hint,
+  color,
+}: {
+  title: string;
+  hint: string;
+  color: 'onBrand' | 'onPrimary';
+}) {
   return (
     <>
-      <AppText variant="title" color="onDark" accessibilityRole="header">
+      <AppText variant="title" color={color} accessibilityRole="header">
         {title}
       </AppText>
-      <AppText color="onDark">{hint}</AppText>
+      <AppText color={color}>{hint}</AppText>
     </>
   );
 }
@@ -250,7 +258,7 @@ export function AuthScreen() {
 
   return (
     <View style={styles.root} testID={isSignup ? 'signup-screen' : 'login-screen'}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle={isSignup ? 'light-content' : 'dark-content'} />
       <KeyboardAvoidingView behavior="padding" style={styles.keyboard}>
         <View style={styles.page}>
           <AuthWaves
@@ -288,8 +296,8 @@ export function AuthScreen() {
                         onPress={() => change('login')}
                         style={styles.back}
                       >
-                        <Icon name="arrow-left" size={26} color={colors.onDark} />
-                        <AppText variant="bold" color="onDark">
+                        <Icon name="arrow-left" size={26} color={colors.onPrimary} />
+                        <AppText variant="bold" color="onPrimary">
                           {t('common.back')}
                         </AppText>
                       </Pressable>
@@ -297,26 +305,39 @@ export function AuthScreen() {
                   />
                 </Animated.View>
                 <Animated.View style={moves.content}>
-                  <VoiceHelpButton dark />
+                  <Swap
+                    mode={mode}
+                    progress={motion.mode.content}
+                    login={<VoiceHelpButton dark />}
+                    signup={<VoiceHelpButton blue />}
+                  />
                 </Animated.View>
               </View>
               <Animated.View style={[styles.titles, moves.content]}>
                 <Animated.View style={moves.signupTitle} {...shownWhen(isSignup)}>
-                  <Heading title={t('auth.signupTitle')} hint={t('auth.signupHint')} />
+                  <Heading
+                    color="onPrimary"
+                    title={t('auth.signupTitle')}
+                    hint={t('auth.signupHint')}
+                  />
                 </Animated.View>
                 <Animated.View
                   style={[styles.loginTitle, { bottom: loginTitleBottom }, moves.loginTitle]}
                   onLayout={e => setTitleHeight(Math.round(e.nativeEvent.layout.height))}
                   {...shownWhen(!isSignup)}
                 >
-                  <Heading title={t('auth.loginTitle')} hint={t('auth.loginHint')} />
+                  <Heading
+                    color="onBrand"
+                    title={t('auth.loginTitle')}
+                    hint={t('auth.loginHint')}
+                  />
                 </Animated.View>
               </Animated.View>
             </View>
 
             <View style={[styles.body, { paddingBottom: insets.bottom + spacing.md }]}>
               <Animated.View style={[styles.sheet, styles.accent, moves.accent]}>
-                <SheetEdge progress={motion.mode.accent} width={width} color={colors.primary} />
+                <SheetEdge progress={motion.mode.accent} width={width} color={colors.brandSoft} />
               </Animated.View>
               <Animated.View style={[styles.sheet, moves.sheet]}>
                 <SheetEdge progress={motion.mode.sheet} width={width} color={colors.background} />
@@ -437,11 +458,11 @@ export function AuthScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.dark },
+  root: { flex: 1, backgroundColor: colors.brand },
   flex: { flex: 1 },
-  // Cream shows below the page while the keyboard opens and closes.
+  // The sheet colour shows below the page while the keyboard opens and closes.
   keyboard: { flex: 1, backgroundColor: colors.background },
-  page: { flex: 1, backgroundColor: colors.dark },
+  page: { flex: 1, backgroundColor: colors.brand },
   onTop: { position: 'absolute', top: 0, left: 0, right: 0 },
   header: { flexGrow: 1, justifyContent: 'space-between' },
   top: {
@@ -466,7 +487,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: SHEET_RADIUS,
     backgroundColor: colors.background,
   },
-  accent: { backgroundColor: colors.primary },
+  accent: { backgroundColor: colors.brandSoft },
   field: { paddingBottom: spacing.md },
   actions: { paddingTop: spacing.md, gap: spacing.sm },
   link: {

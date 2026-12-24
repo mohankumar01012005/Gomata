@@ -54,8 +54,8 @@ export function RootNavigator() {
 
   return (
     <>
-      {/* Light icons on the dark headers, dark icons on the cream onboarding screens. */}
-      <StatusBar barStyle={inApp ? 'light-content' : 'dark-content'} />
+      {/* Dark icons on tangerine and on cream. */}
+      <StatusBar barStyle="dark-content" />
       <Stack.Navigator
         screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}
       >
@@ -106,7 +106,7 @@ export function RootNavigator() {
               <Stack.Screen
                 name="Auth"
                 component={AuthScreen}
-                options={{ animation: 'fade', contentStyle: { backgroundColor: colors.dark } }}
+                options={{ animation: 'fade', contentStyle: { backgroundColor: colors.brand } }}
               />
             )}
           </Stack.Group>

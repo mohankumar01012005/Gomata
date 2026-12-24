@@ -40,14 +40,14 @@ export function UdhaarTab() {
                 <Stat
                   dark
                   icon="arrow-down-bold"
-                  color="positiveOnDark"
+                  color="positiveOnBrand"
                   label={t('udhaar.youGet')}
                   value={inr(sum(1))}
                 />
                 <Stat
                   dark
                   icon="arrow-up-bold"
-                  color="dangerOnDark"
+                  color="dangerOnBrand"
                   label={t('udhaar.youOwe')}
                   value={inr(sum(-1))}
                 />
