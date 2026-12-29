@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
-    "@fastify/jwt": "^10.2.9",
+    "@fastify/jwt": "^10.2.10",
     "@neondatabase/serverless": "^1.2.2",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.10",
